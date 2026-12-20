@@ -1,164 +1,1509 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Swale - LW6 Interactive Low-Fidelity Prototype</title>
-<style>
-:root{--bg:#f2f2f2;--card:#fff;--ink:#222;--mute:#666;--line:#888;--fill:#ddd;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1b;--card:#262626;--ink:#eee;--mute:#aaa;--line:#999;--fill:#3a3a3a}}
-:root[data-theme="dark"]{--bg:#1b1b1b;--card:#262626;--ink:#eee;--mute:#aaa;--line:#999;--fill:#3a3a3a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif}
-.app{max-width:480px;margin:0 auto;background:var(--card);min-height:100vh;border-left:2px solid var(--line);border-right:2px solid var(--line)}
-.flow{background:var(--fill);padding:6px 12px;font-size:13px;border-bottom:2px solid var(--line)}
-nav{display:flex;border-bottom:2px solid var(--line)}
-nav button{flex:1;border:0;border-right:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px 4px;font-size:15px;cursor:pointer}
-nav button:last-child{border-right:0}
-nav button.on{background:var(--fill);font-weight:700;text-decoration:underline}
-.screen{display:none;padding:16px}.screen.on{display:block}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:16px 0 6px}
-p.h{color:var(--mute);margin:0 0 12px;font-size:14px}
-label{display:block;font-weight:700;margin:12px 0 4px;font-size:14px}
-input,select,textarea{width:100%;padding:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;border-radius:2px}
-button.b{padding:12px 14px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font-size:16px;cursor:pointer;border-radius:2px}
-button.b:disabled{opacity:.5;cursor:default}
-button.p{background:var(--ink);color:var(--card);font-weight:700}
-button.b:focus,input:focus,select:focus,nav button:focus{outline:3px solid var(--ink);outline-offset:2px}
-.row{display:flex;gap:8px;margin-top:12px}.row>*{flex:1}
-.box{border:2px solid var(--line);padding:12px;margin:10px 0;border-radius:2px}
-.img{background:var(--fill);border:2px dashed var(--line);height:130px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;margin-bottom:8px}
-.tag{display:inline-block;border:1px solid var(--ink);padding:1px 8px;font-size:13px;margin-right:4px}
-.msg{padding:8px 10px;margin:6px 0;border:1px solid var(--line);max-width:80%}
-.msg.me{margin-left:auto;background:var(--fill)}
-.fb{border:2px solid var(--ink);padding:10px;margin:10px 0;font-size:14px;display:none}
-.fb.on{display:block}
-.err{color:var(--ink);font-weight:700;font-size:14px;display:none;margin-top:4px}.err.on{display:block}
-.big{font-size:26px;font-weight:700}
-.link{background:none;border:0;color:var(--ink);text-decoration:underline;cursor:pointer;font-size:15px;padding:8px 0}
-table{width:100%;border-collapse:collapse;font-size:15px}td{border-bottom:1px solid var(--line);padding:6px 2px}td:last-child{text-align:right}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swale — Caraga State University Campus Trading Ledger</title>
+    <!-- Google Fonts: Newsreader (serif display), Inter (sans body), JetBrains Mono (data/prices) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #111311;
+            --surface: #181c18;
+            --surface-hover: #212621;
+            --border: #2a322a;
+            --text-primary: #f2f2ee;
+            --text-muted: #8a9999;
+            --accent: #ea580c; /* Academic burnt orange / ochre */
+            --accent-hover: #c2410c;
+            --success: #15803d;
+            --warning: #b45309;
+            --danger: #b91c1c;
+
+            --font-serif: 'Newsreader', Georgia, serif;
+            --font-sans: 'Inter', system-ui, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            --radius: 4px;
+            --border-style: 1px solid var(--border);
+
+            --space-1: 8px;
+            --space-2: 16px;
+            --space-3: 24px;
+            --space-4: 32px;
+            --space-5: 48px;
+            --space-6: 64px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            font-size: 15px;
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* Screen Management */
+        .screen {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* Authentication Screen */
+        .auth-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: var(--space-4);
+            background: radial-gradient(circle at 50% 30%, #1c241c 0%, #111311 70%);
+        }
+
+        .auth-card {
+            background-color: var(--surface);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            padding: var(--space-5);
+            width: 100%;
+            max-width: 460px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+
+        .auth-header {
+            margin-bottom: var(--space-4);
+            text-align: center;
+        }
+
+        .auth-header h1 {
+            font-family: var(--font-serif);
+            font-size: 36px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .auth-header p {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .auth-badge {
+            display: inline-block;
+            background: rgba(234, 88, 12, 0.15);
+            color: #fb923c;
+            border: 1px solid rgba(234, 88, 12, 0.3);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: var(--radius);
+            margin-bottom: var(--space-3);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .alert-box {
+            background: rgba(185, 28, 28, 0.15);
+            border: 1px solid rgba(185, 28, 28, 0.4);
+            color: #f87171;
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            font-size: 13px;
+            margin-bottom: var(--space-3);
+            display: none;
+        }
+        .alert-box.success {
+            background: rgba(21, 128, 61, 0.15);
+            border: 1px solid rgba(21, 128, 61, 0.4);
+            color: #4ade80;
+            display: block;
+        }
+
+        /* App Layout */
+        header {
+            border-bottom: var(--border-style);
+            padding: var(--space-2) 0;
+            background-color: var(--bg);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            backdrop-filter: blur(12px);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 var(--space-3);
+        }
+
+        .masthead-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand {
+            display: flex;
+            align-items: baseline;
+            gap: var(--space-2);
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+
+        .brand-title {
+            font-family: var(--font-serif);
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-subtitle {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: var(--space-1);
+            background: var(--surface);
+            border: var(--border-style);
+            padding: 4px;
+            border-radius: var(--radius);
+        }
+
+        .nav-tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 16px;
+            font-family: var(--font-sans);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 2px;
+            transition: all 120ms ease;
+        }
+
+        .nav-tab-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .nav-tab-btn.active {
+            background: var(--border);
+            color: var(--text-primary);
+        }
+
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--surface);
+            border: var(--border-style);
+            padding: 6px 12px;
+            border-radius: var(--radius);
+        }
+
+        .user-pill span {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        /* Main Editorial Layout */
+        main {
+            flex: 1;
+            padding: var(--space-4) 0 var(--space-6);
+        }
+
+        .editorial-grid {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: var(--space-4);
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .editorial-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Sidebar Controls */
+        .sidebar {
+            background-color: var(--surface);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            padding: var(--space-3);
+            position: sticky;
+            top: 80px;
+        }
+
+        .sidebar-section {
+            margin-bottom: var(--space-4);
+        }
+
+        .sidebar-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .sidebar h2 {
+            font-family: var(--font-serif);
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: var(--space-2);
+            border-bottom: var(--border-style);
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .filter-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            text-align: left;
+            padding: 8px 10px;
+            font-family: var(--font-sans);
+            font-size: 13px;
+            cursor: pointer;
+            border-radius: var(--radius);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-height: 36px;
+            transition: background 120ms, color 120ms;
+        }
+
+        .filter-btn:hover {
+            background-color: var(--surface-hover);
+            color: var(--text-primary);
+        }
+
+        .filter-btn.active {
+            color: var(--text-primary);
+            background-color: var(--border);
+            font-weight: 500;
+        }
+
+        .filter-count {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .action-box {
+            background-color: var(--bg);
+            border: var(--border-style);
+            padding: var(--space-3);
+            border-radius: var(--radius);
+            margin-top: var(--space-2);
+        }
+
+        .action-box p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: var(--space-2);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--accent);
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            font-family: var(--font-sans);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: var(--radius);
+            min-height: 42px;
+            text-decoration: none;
+            transition: background-color 120ms;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: var(--border-style);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--surface-hover);
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+            min-height: 34px;
+            width: auto;
+        }
+
+        /* Content Header & Controls */
+        .content-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--space-3);
+            border-bottom: var(--border-style);
+            padding-bottom: var(--space-2);
+            gap: var(--space-2);
+            flex-wrap: wrap;
+        }
+
+        .content-header h1 {
+            font-family: var(--font-serif);
+            font-size: 22px;
+            font-weight: 500;
+        }
+
+        .controls-row {
+            display: flex;
+            gap: var(--space-2);
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .search-input, .sort-select {
+            background-color: var(--surface);
+            border: var(--border-style);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            font-family: var(--font-sans);
+            font-size: 13px;
+            border-radius: var(--radius);
+            min-height: 38px;
+        }
+
+        .search-input { width: 220px; }
+        .search-input::placeholder { color: var(--text-muted); }
+        .sort-select { cursor: pointer; }
+
+        /* Ledger Feed Grid */
+        .ledger-feed {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+        }
+
+        .ledger-row {
+            background-color: var(--surface);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            padding: var(--space-3);
+            display: grid;
+            grid-template-columns: 1fr auto auto;
+            gap: var(--space-3);
+            align-items: center;
+            transition: border-color 120ms;
+        }
+
+        .ledger-row:hover {
+            border-color: var(--text-muted);
+        }
+
+        @media (max-width: 850px) {
+            .ledger-row {
+                grid-template-columns: 1fr;
+                gap: var(--space-2);
+            }
+        }
+
+        .item-main {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .item-meta-top {
+            display: flex;
+            gap: var(--space-2);
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .item-category-tag {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .item-condition {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            background: var(--bg);
+            border: var(--border-style);
+            color: var(--text-muted);
+            padding: 2px 6px;
+            border-radius: 2px;
+        }
+
+        .item-status {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 2px;
+            text-transform: uppercase;
+        }
+
+        .status-available { background-color: rgba(21, 128, 61, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); }
+        .status-pending { background-color: rgba(180, 83, 9, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+        .status-completed { background-color: rgba(100, 116, 139, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+        .item-title {
+            font-family: var(--font-serif);
+            font-size: 17px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .item-details {
+            font-size: 12px;
+            color: var(--text-muted);
+            display: flex;
+            gap: var(--space-3);
+            flex-wrap: wrap;
+        }
+
+        .item-pricing {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+        }
+
+        @media (max-width: 850px) {
+            .item-pricing { align-items: flex-start; }
+        }
+
+        .item-price {
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .item-type {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .item-actions {
+            display: flex;
+            gap: var(--space-1);
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .bookmark-btn {
+            background: none;
+            border: var(--border-style);
+            color: var(--text-muted);
+            padding: 6px 10px;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 14px;
+            min-height: 34px;
+            min-width: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 120ms, border-color 120ms;
+        }
+
+        .bookmark-btn:hover, .bookmark-btn.saved {
+            color: #f43f5e;
+            border-color: #f43f5e;
+        }
+
+        /* Smart Swapper Calculator View */
+        .calculator-card {
+            background: var(--surface);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            padding: var(--space-4);
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .calculator-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-3);
+            margin-bottom: var(--space-3);
+        }
+
+        @media(max-width: 600px) {
+            .calculator-grid { grid-template-columns: 1fr; }
+        }
+
+        .calc-result-box {
+            background: var(--bg);
+            border: var(--border-style);
+            padding: var(--space-3);
+            border-radius: var(--radius);
+            text-align: center;
+            margin-bottom: var(--space-3);
+        }
+
+        .calc-result-value {
+            font-family: var(--font-mono);
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-top: 4px;
+        }
+
+        /* Activity Tracker / History View */
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            background: var(--surface);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .history-table th, .history-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: var(--border-style);
+        }
+
+        .history-table th {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            background: var(--bg);
+        }
+
+        .history-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 160ms ease-out;
+            padding: var(--space-2);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal {
+            background-color: var(--surface);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            padding: var(--space-4);
+            width: 100%;
+            max-width: 520px;
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal h2 {
+            font-family: var(--font-serif);
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: var(--space-3);
+        }
+
+        .form-group {
+            margin-bottom: var(--space-3);
+        }
+
+        .form-group label {
+            display: block;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .form-control {
+            width: 100%;
+            background-color: var(--bg);
+            border: var(--border-style);
+            color: var(--text-primary);
+            padding: 10px 12px;
+            font-family: var(--font-sans);
+            font-size: 13px;
+            border-radius: var(--radius);
+            min-height: 40px;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: var(--space-3);
+            right: var(--space-3);
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px;
+            min-height: 36px;
+            min-width: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-close:hover { color: var(--text-primary); }
+
+        /* Chat Box */
+        .chat-box {
+            background-color: var(--bg);
+            border: var(--border-style);
+            border-radius: var(--radius);
+            padding: var(--space-2);
+            height: 160px;
+            overflow-y: auto;
+            margin-bottom: var(--space-3);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .chat-bubble {
+            padding: 8px 12px;
+            border-radius: var(--radius);
+            max-width: 80%;
+        }
+
+        .chat-bubble.peer {
+            background-color: var(--surface);
+            border: var(--border-style);
+            align-self: flex-start;
+            color: var(--text-muted);
+        }
+
+        .chat-bubble.user {
+            background-color: var(--accent);
+            color: #ffffff;
+            align-self: flex-end;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: var(--space-3);
+            right: var(--space-3);
+            background-color: var(--surface);
+            border: 1px solid var(--success);
+            color: var(--text-primary);
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            z-index: 200;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: transform 160ms, opacity 160ms;
+        }
+
+        .toast.active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        footer {
+            border-top: var(--border-style);
+            padding: var(--space-3) 0;
+            margin-top: auto;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .footer-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
 </head>
 <body>
-<div class="app">
-<div class="flow" id="flow" aria-live="polite"></div>
-<nav id="nav" hidden aria-label="Main navigation">
- <button data-go="browse">Browse</button><button data-go="chat">Messages</button><button data-go="activity">My Activity</button><button data-go="login">Log out</button>
-</nav>
 
-<!-- 1 LOGIN FR-001/002 -->
-<section class="screen on" id="login">
- <h1>Swale</h1><p class="h">Item sale and swap for Caraga State University</p>
- <label for="em">CSU email</label><input id="em" type="email" value="student@carsu.edu.ph" autocomplete="off">
- <div class="err" id="emerr" role="alert">Error: Use your official CSU email (@carsu.edu.ph).</div>
- <label for="pw">Password</label><input id="pw" type="password" value="password">
- <div class="row"><button class="b p" id="doLogin">Log in</button></div>
- <button class="link" id="forgot">Forgot password?</button> <button class="link" id="reg">Register with CSU email</button>
- <div class="fb" id="loginfb" role="status"></div>
-</section>
+    <!-- SCREEN 1: CSU AUTHENTICATION LOGIN -->
+    <div id="authScreen" class="screen active">
+        <div class="auth-container">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <div class="auth-badge">Secure Campus Authentication</div>
+                    <h1>Swale Ledger</h1>
+                    <p>Caraga State University • Ampayon Campus</p>
+                </div>
 
-<!-- 2 BROWSE FR-005 -->
-<section class="screen" id="browse">
- <h1>Browse listings</h1><p class="h">Search, then open a listing.</p>
- <label for="q">Search</label><input id="q" placeholder="e.g. keyboard, calculator">
- <div class="row"><div><label for="cat">Category</label><select id="cat"><option>All</option><option>Electronics</option><option>Books</option><option>Supplies</option></select></div>
- <div><label for="typ">Type</label><select id="typ"><option value="all">All</option><option value="swap">Swap</option><option value="sale">Sale</option></select></div></div>
- <div class="row"><button class="b p" id="doSearch">Apply search and filters</button></div>
- <p id="count" class="h" style="margin-top:10px" role="status"></p>
- <div id="cards"></div>
-</section>
+                <div id="authAlert" class="alert-box">
+                    Please use a valid official CSU email ending in <strong>@carsu.edu.ph</strong>
+                </div>
 
-<!-- 3 DETAIL FR-003/010 -->
-<section class="screen" id="detail">
- <button class="link" data-go="browse">&larr; Back to listings</button>
- <div class="img">[ Photo: Mechanical keyboard ]</div>
- <h1>Mechanical Keyboard</h1>
- <span class="tag">Swap</span><span class="tag">Electronics</span><span class="tag">Condition: Good (4/5)</span>
- <div class="box"><b>Description</b><br>87-key keyboard, all keys working. Looking to swap for a scientific calculator or drawing set.<br><small>Listed by: J. Dela Cruz (verified CSU student) &middot; Status: Available</small></div>
- <div class="row"><button class="b p" data-go="swap">Propose swap</button><button class="b" data-go="chat">Message seller</button></div>
- <button class="link" id="report">Report this listing</button>
- <div class="fb" id="repfb" role="status">Report received. An admin will review this listing.</div>
-</section>
+                <form onsubmit="handleAuthLogin(event)">
+                    <div class="form-group">
+                        <label for="csuEmail">Official CSU Email</label>
+                        <input type="email" id="csuEmail" class="form-control" placeholder="username@carsu.edu.ph" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="csuStudentId">Student ID or Department PIN</label>
+                        <input type="password" id="csuStudentId" class="form-control" placeholder="e.g., 2024-XXXXX" required>
+                    </div>
+                    <button type="submit" class="btn">Authenticate & Enter Ledger</button>
+                </form>
 
-<!-- 4 SWAP + TOP-UP FR-007/008 -->
-<section class="screen" id="swap">
- <button class="link" data-go="detail">&larr; Back to listing</button>
- <h1>Propose swap</h1><p class="h">Choose what you will offer. Swale suggests a fair top-up.</p>
- <label for="mine">Your item to offer</label>
- <select id="mine"><option value="600">Scientific Calculator - Good - est. P600</option><option value="450">Drawing Set - Like new - est. P450</option><option value="1200">Used Tablet - Fair - est. P1,200</option></select>
- <div class="box"><b>Fair top-up calculation</b>
-  <table><tr><td>Their item: Mechanical Keyboard (Good)</td><td>P1,200</td></tr>
-  <tr><td>Your item</td><td id="mv">P600</td></tr>
-  <tr><td><b>Suggested top-up</b> <small id="who"></small></td><td class="big" id="sug">P600</td></tr></table>
-  <small>Based on category and condition in the reference price table.</small></div>
- <label for="adj">Adjust top-up (optional)</label><input id="adj" type="number" min="0" step="10" value="600">
- <div class="row"><button class="b" id="reset">Reset to suggestion</button></div>
- <div class="fb on" id="adjfb" role="status">Using the system-suggested amount.</div>
- <div class="row"><button class="b p" id="send">Send swap proposal</button><button class="b" data-go="detail">Cancel</button></div>
-</section>
+                <div style="margin-top: var(--space-3); text-align: center; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">
+                    Authorized access restricted to active CSU Ampayon students & faculty.
+                </div>
+            </div>
+        </div>
+    </div>
 
-<!-- 5 CHAT FR-006 -->
-<section class="screen" id="chat">
- <h1>Messages</h1><p class="h">About: Mechanical Keyboard (swap) &middot; with J. Dela Cruz</p>
- <div class="box" id="log" style="min-height:150px">
-  <div class="msg">Hi! Is the keyboard still available?</div>
-  <div class="msg me">Yes, still available. Send me your swap proposal.</div></div>
- <label for="mi">Your message</label><input id="mi" placeholder="Type a message">
- <div class="row"><button class="b p" id="sm">Send</button><button class="b" data-go="detail">View listing</button></div>
-</section>
+    <!-- SCREEN 2: MAIN SWALE APP -->
+    <div id="appScreen" class="screen">
+        <!-- Masthead -->
+        <header>
+            <div class="container">
+                <div class="masthead-inner">
+                    <a href="#" class="brand">
+                        <span class="brand-title">Swale</span>
+                        <span class="brand-subtitle">CSU Ampayon Ledger</span>
+                    </a>
 
-<!-- 6 CONFIRM FR-009 -->
-<section class="screen" id="confirm">
- <h1>Swap proposal sent</h1>
- <div class="fb on" role="status"><b>Success:</b> Your proposal was sent to the seller. Status: Pending.</div>
- <div class="box"><b>Summary</b>
-  <table><tr><td>You give</td><td id="cg">Scientific Calculator</td></tr><tr><td>You get</td><td>Mechanical Keyboard</td></tr><tr><td>Top-up you pay</td><td id="ct">P600</td></tr><tr><td>Status</td><td><span class="tag">Pending</span></td></tr></table></div>
- <div class="row"><button class="b p" data-go="activity">Go to My Activity</button><button class="b" data-go="chat">Message seller</button></div>
-</section>
+                    <div class="nav-tabs" role="tablist">
+                        <button class="nav-tab-btn active" role="tab" onclick="switchAppTab('feed', this)">Exchange Feed</button>
+                        <button class="nav-tab-btn" role="tab" onclick="switchAppTab('swapper', this)">Smart Top-Up Calc</button>
+                        <button class="nav-tab-btn" role="tab" onclick="switchAppTab('history', this)">Activity & Log</button>
+                    </div>
 
-<!-- 7 ACTIVITY FR-009/012 -->
-<section class="screen" id="activity">
- <h1>My Activity</h1><p class="h">Update status of your listings and transactions.</p>
- <div class="box"><b id="atitle">Swap: Scientific Calculator for Mechanical Keyboard</b><br><small id="atop">Top-up: P600</small><br>
-  Status: <span class="tag" id="st">Pending</span>
-  <div class="row"><button class="b p" id="done">Mark as Completed</button></div></div>
- <div class="fb" id="donefb" role="status">Status updated to Completed. Saved to your history.</div>
- <h2>History (read-only)</h2>
- <div class="box" id="hist"><small>Sold: Used textbook - P250 - Completed</small></div>
- <div class="row"><button class="b" data-go="browse">Back to Browse</button></div>
-</section>
-</div>
+                    <div class="user-pill">
+                        👤 <span id="displayUserEmail">student@carsu.edu.ph</span>
+                        <button class="btn btn-secondary btn-small" style="padding: 2px 6px; font-size: 10px; margin-left: 8px;" onclick="logout()">Exit</button>
+                    </div>
+                </div>
+            </div>
+        </header>
 
-<script>
-const $=id=>document.getElementById(id);
-const steps={login:"Step 1 of 7 - Log in",browse:"Step 2 of 7 - Browse",detail:"Step 3 of 7 - Listing detail",swap:"Step 4 of 7 - Propose swap and top-up",chat:"Optional - Message the seller",confirm:"Step 5 of 7 - Confirmation",activity:"Step 6 of 7 - Track status"};
-function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
- $('flow').textContent="Core workflow: "+steps[id];$('nav').hidden=(id==='login');
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));scrollTo(0,0)}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t)go(t.dataset.go)});
-// login
-$('doLogin').onclick=()=>{const ok=/@carsu\.edu\.ph$/i.test($('em').value.trim());$('emerr').classList.toggle('on',!ok);if(ok)go('browse')};
-$('forgot').onclick=()=>{$('loginfb').textContent="A password reset link was sent to your CSU email.";$('loginfb').classList.add('on')};
-$('reg').onclick=()=>{$('loginfb').textContent="Registration (prototype note): enter CSU email, then confirm using the link sent to it.";$('loginfb').classList.add('on')};
-// browse
-const items=[["Mechanical Keyboard","swap","Electronics","Good","P1,200 value","detail"],["Calculus Textbook","sale","Books","Like new","P350","detail"],["Drawing Set","swap","Supplies","Good","P450 value","detail"]];
-function render(){const q=$('q').value.toLowerCase(),t=$('typ').value,c=$('cat').value;
- const r=items.filter(i=>(!q||i[0].toLowerCase().includes(q))&&(t==='all'||i[1]===t)&&(c==='All'||i[2]===c));
- $('count').textContent=r.length+" listing(s) found";
- $('cards').innerHTML=r.map(i=>`<div class="box"><div class="img" style="height:60px">[ Photo ]</div><b>${i[0]}</b><br><span class="tag">${i[1]==='swap'?'Swap':'Sale'}</span><span class="tag">${i[2]}</span><span class="tag">${i[3]}</span><br><small>${i[4]}</small><div class="row"><button class="b p" data-go="detail">View listing</button></div></div>`).join('')||'<div class="box">No listings match. Try clearing the filters.</div>'}
-$('doSearch').onclick=render;render();
-$('report').onclick=()=>$('repfb').classList.add('on');
-// swap
-let topUp=600;const peso=n=>"P"+Number(n).toLocaleString();
-function calc(){const v=+$('mine').value,d=1200-v;topUp=d;$('mv').textContent=peso(v);$('sug').textContent=peso(d);$('who').textContent=d>0?"(you pay)":"";$('adj').value=d;$('adjfb').textContent="Using the system-suggested amount."}
-$('mine').onchange=calc;$('reset').onclick=calc;
-$('adj').oninput=()=>{topUp=+$('adj').value||0;$('adjfb').textContent="You adjusted the top-up to "+peso(topUp)+". The seller must agree."};
-$('send').onclick=()=>{$('cg').textContent=$('mine').selectedOptions[0].text.split(' - ')[0];$('ct').textContent=peso(topUp);$('atitle').textContent='Swap: '+$('cg').textContent+' for Mechanical Keyboard';$('atop').textContent="Top-up: "+peso(topUp);go('confirm')};
-// chat
-$('sm').onclick=()=>{const v=$('mi').value.trim();if(!v)return;$('log').insertAdjacentHTML('beforeend','<div class="msg me"></div>');$('log').lastChild.textContent=v;$('mi').value=''};
-// status
-$('done').onclick=()=>{$('st').textContent="Completed";$('donefb').classList.add('on');$('done').disabled=true;$('hist').insertAdjacentHTML('afterbegin','<small>'+$('atitle').textContent+' - '+peso(topUp)+' top-up - Completed</small><br>')};
-go('login');
-</script>
+        <!-- Main Content -->
+        <main>
+            <div class="container">
+
+                <!-- TAB 1: FEED & DISCOVERY -->
+                <div id="tabFeed" class="app-tab-content">
+                    <div class="editorial-grid">
+
+                        <!-- Sidebar Filters -->
+                        <aside class="sidebar" aria-label="Filters and Actions">
+                            <div class="sidebar-section">
+                                <h2>Filter Ledger</h2>
+                                <div class="filter-group">
+                                    <button class="filter-btn active" onclick="filterCategory('All', this)">
+                                        <span>All Listings</span>
+                                        <span class="filter-count" id="count-all">0</span>
+                                    </button>
+                                    <button class="filter-btn" onclick="filterCategory('Watchlist', this)">
+                                        <span>Saved Watchlist</span>
+                                        <span class="filter-count" id="count-watchlist">0</span>
+                                    </button>
+                                    <button class="filter-btn" onclick="filterCategory('Textbooks', this)">
+                                        <span>Textbooks & Notes</span>
+                                        <span class="filter-count" id="count-textbooks">0</span>
+                                    </button>
+                                    <button class="filter-btn" onclick="filterCategory('Uniforms', this)">
+                                        <span>CSU Uniforms</span>
+                                        <span class="filter-count" id="count-uniforms">0</span>
+                                    </button>
+                                    <button class="filter-btn" onclick="filterCategory('Technology', this)">
+                                        <span>Technology</span>
+                                        <span class="filter-count" id="count-technology">0</span>
+                                    </button>
+                                    <button class="filter-btn" onclick="filterCategory('Dorm', this)">
+                                        <span>Dormitory Gear</span>
+                                        <span class="filter-count" id="count-dorm">0</span>
+                                    </button>
+                                    <button class="filter-btn" onclick="filterCategory('Supplies', this)">
+                                        <span>Lab & Draft Supplies</span>
+                                        <span class="filter-count" id="count-supplies">0</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="sidebar-section">
+                                <h2>Contribute</h2>
+                                <div class="action-box">
+                                    <p>Post a textbook, calculator, uniform, or gear for fellow CSU students.</p>
+                                    <button class="btn" onclick="openModal('postModal')">Post new listing</button>
+                                </div>
+                            </div>
+                        </aside>
+
+                        <!-- Listings Feed -->
+                        <section>
+                            <div class="content-header">
+                                <h1>Campus Exchange Feed</h1>
+                                <div class="controls-row">
+                                    <input type="text" class="search-input" id="searchInput" placeholder="Search title or location..." oninput="handleSearch()" aria-label="Search listings">
+                                    <select class="sort-select" id="typeFilter" onchange="handleSort()" aria-label="Filter transaction type">
+                                        <option value="all">All Types</option>
+                                        <option value="cash">Cash Only</option>
+                                        <option value="swap">Swap / Trade</option>
+                                    </select>
+                                    <select class="sort-select" id="sortSelect" onchange="handleSort()" aria-label="Sort listings">
+                                        <option value="newest">Sort: Newest</option>
+                                        <option value="title">Sort: Title (A-Z)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="ledger-feed" id="ledgerFeed" role="region" aria-label="Listings feed">
+                                <!-- Populated dynamically -->
+                            </div>
+
+                            <div class="state-container" id="emptyState" style="display: none; padding: var(--space-5); text-align: center; background: var(--surface); border: var(--border-style); border-radius: var(--radius); font-family: var(--font-mono); color: var(--text-muted);">
+                                No listings found matching your criteria.
+                            </div>
+                        </section>
+
+                    </div>
+                </div>
+
+                <!-- TAB 2: SMART TOP-UP CALCULATOR -->
+                <div id="tabSwapper" class="app-tab-content" style="display: none;">
+                    <div class="calculator-card">
+                        <div style="margin-bottom: var(--space-3);">
+                            <h2 style="font-family: var(--font-serif); font-size: 24px; margin-bottom: 6px;">Smart Swapping & Fair Top-Up Calculator</h2>
+                            <p style="color: var(--text-muted); font-size: 13px;">Evaluate equitable trade differences when item valuations are unequal between CSU peers.</p>
+                        </div>
+
+                        <div class="calculator-grid">
+                            <div class="form-group">
+                                <label for="calcItemA">Your Item Estimated Value (₱)</label>
+                                <input type="number" id="calcItemA" class="form-control" value="400" oninput="calculateTopUp()">
+                            </div>
+                            <div class="form-group">
+                                <label for="calcItemB">Desired Item Valuation (₱)</label>
+                                <input type="number" id="calcItemB" class="form-control" value="650" oninput="calculateTopUp()">
+                            </div>
+                        </div>
+
+                        <div class="calc-result-box">
+                            <div style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Suggested Cash Top-Up Difference</div>
+                            <div class="calc-result-value" id="calcResultDisplay">₱250 Cash Adjustment</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="calcNotes">Trade Terms Proposal Note</label>
+                            <textarea id="calcNotes" class="form-control" rows="2" placeholder="e.g. Will add ₱250 cash top-up and meet at CCIS lobby today at 3 PM."></textarea>
+                        </div>
+
+                        <button class="btn" onclick="submitSmartSwapProposal()">Propose Smart Swap Offer</button>
+                    </div>
+                </div>
+
+                <!-- TAB 3: ACTIVITY TRACKER & TRANSACTION HISTORY -->
+                <div id="tabHistory" class="app-tab-content" style="display: none;">
+                    <div style="max-width: 1000px; margin: 0 auto;">
+                        <div class="content-header">
+                            <h1>Campus Transaction Ledger & Activity</h1>
+                            <span style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">Archived CSU Ampayon records</span>
+                        </div>
+
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>Item Ledger Title</th>
+                                    <th>Category</th>
+                                    <th>Counterparty / Seller</th>
+                                    <th>Terms</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: POST LISTING -->
+    <div class="modal-overlay" id="postModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('postModal')" aria-label="Close modal">&times;</button>
+            <h2 id="modalTitle">Post campus listing</h2>
+            <form id="postForm" onsubmit="handlePostSubmit(event)">
+                <div class="form-group">
+                    <label for="postTitle">Item title</label>
+                    <input type="text" id="postTitle" class="form-control" placeholder="e.g., Calculus 9th Edition James Stewart" required>
+                </div>
+                <div class="form-group">
+                    <label for="postCategory">Category</label>
+                    <select id="postCategory" class="form-control" required>
+                        <option value="Textbooks">Textbooks & Notes</option>
+                        <option value="Uniforms">CSU Uniforms</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Dorm">Dormitory Gear</option>
+                        <option value="Supplies">Lab & Draft Supplies</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="postCondition">Condition Grade</label>
+                    <select id="postCondition" class="form-control" required>
+                        <option value="Brand New">Grade A — Brand New / Unused</option>
+                        <option value="Like New">Grade B — Like New (Minimal Wear)</option>
+                        <option value="Good">Grade C — Good & Fully Functional</option>
+                        <option value="Fair">Grade D — Fair (Well-used)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="postPrice">Price or Trade terms</label>
+                    <input type="text" id="postPrice" class="form-control" placeholder="₱350 or trade for Physics 1" required>
+                </div>
+                <div class="form-group">
+                    <label for="postType">Transaction Type</label>
+                    <select id="postType" class="form-control" required>
+                        <option value="cash">Cash Only</option>
+                        <option value="swap">Swap / Trade</option>
+                        <option value="cash+swap">Cash or Trade</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="postLocation">Campus meetup location</label>
+                    <input type="text" id="postLocation" class="form-control" placeholder="CCIS Building Lobby" required>
+                </div>
+                <button type="submit" class="btn">Publish to Ledger</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CONTACT & CHAT -->
+    <div class="modal-overlay" id="messageModal" role="dialog" aria-modal="true" aria-labelledby="msgModalTitle">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('messageModal')" aria-label="Close modal">&times;</button>
+            <h2 id="msgModalTitle">Direct Peer Exchange</h2>
+            <p id="messageItemSubtitle" style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: var(--space-2);"></p>
+
+            <div class="chat-box" id="chatBox">
+                <div class="chat-bubble peer" id="peerInitialMsg">Hello! Let me know if you want to inspect this item at CSU campus.</div>
+            </div>
+
+            <form id="messageForm" onsubmit="handleMessageSubmit(event)">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <input type="text" id="msgText" class="form-control" placeholder="Type message (e.g. Meet at CCIS at 2 PM?)" required>
+                </div>
+                <button type="submit" class="btn">Send message</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: REPORT LISTING -->
+    <div class="modal-overlay" id="reportModal" role="dialog" aria-modal="true">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal('reportModal')">&times;</button>
+            <h2>Report Campus Listing</h2>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: var(--space-3);">Flag inappropriate content or policy violations for CSU moderation.</p>
+            <form onsubmit="handleReportSubmit(event)">
+                <div class="form-group">
+                    <label for="reportReason">Reason for reporting</label>
+                    <select id="reportReason" class="form-control">
+                        <option value="Incorrect category or pricing">Incorrect category or misleading pricing</option>
+                        <option value="Item already sold/unavailable">Item already sold or unavailable</option>
+                        <option value="Non-student / unauthorized seller">Non-student / unauthorized seller</option>
+                        <option value="Prohibited campus item">Prohibited campus item</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="reportDetails">Additional details</label>
+                    <textarea id="reportDetails" class="form-control" rows="3" placeholder="Provide context..."></textarea>
+                </div>
+                <button type="submit" class="btn">Submit Report</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div class="toast" id="toast">
+        <span id="toastText">Action completed successfully.</span>
+    </div>
+
+    <!-- FOOTER -->
+    <footer>
+        <div class="container">
+            <div class="footer-inner">
+                <span>© 2026 Caraga State University Student Ledger (Swale)</span>
+                <span>Ampayon Campus Trading Initiative</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        let currentUser = null;
+        let currentSelectedItem = null;
+        let currentReportItem = null;
+
+        let listings = [
+            {
+                id: 1,
+                title: "Calculus Early Transcendentals (Stewart)",
+                category: "Textbooks",
+                condition: "Like New",
+                price: "₱400",
+                type: "cash+swap",
+                typeLabel: "Cash or Trade",
+                location: "CCIS Building Lobby",
+                seller: "Althea S. (BSCS 3)",
+                verified: true,
+                date: "May 14",
+                status: "Available",
+                saved: false
+            },
+            {
+                id: 2,
+                title: "Official CSU BSIT Uniform (Medium, Complete)",
+                category: "Uniforms",
+                condition: "Brand New",
+                price: "₱280",
+                type: "cash",
+                typeLabel: "Cash Only",
+                location: "CSU Gymnasium",
+                seller: "Mark D. (BSIT 2)",
+                verified: true,
+                date: "May 13",
+                status: "Available",
+                saved: false
+            },
+            {
+                id: 3,
+                title: "Casio Scientific Calculator fx-991ES Plus",
+                category: "Technology",
+                condition: "Good",
+                price: "₱550",
+                type: "cash",
+                typeLabel: "Cash Only",
+                location: "Engineering Library",
+                seller: "Rica M. (BSECE 4)",
+                verified: true,
+                date: "May 12",
+                status: "Pending",
+                saved: true
+            },
+            {
+                id: 4,
+                title: "Kolin 3-Blade Desk Fan (Dorm Use)",
+                category: "Dorm",
+                condition: "Good",
+                price: "₱300",
+                type: "swap",
+                typeLabel: "Swap / Trade",
+                location: "Ampayon Student Dorms",
+                seller: "Kenneth B. (BSME 1)",
+                verified: false,
+                date: "May 11",
+                status: "Available",
+                saved: false
+            },
+            {
+                id: 5,
+                title: "Rotring Rapidograph Technical Pen Set (0.1, 0.3, 0.5)",
+                category: "Supplies",
+                condition: "Like New",
+                price: "₱650",
+                type: "cash",
+                typeLabel: "Cash Only",
+                location: "Architecture Drafting Hall",
+                seller: "Bea L. (BSArch 3)",
+                verified: true,
+                date: "May 10",
+                status: "Completed",
+                saved: false
+            },
+            {
+                id: 6,
+                title: "Data Structures and Algorithms in C++",
+                category: "Textbooks",
+                condition: "Fair",
+                price: "₱350",
+                type: "swap",
+                typeLabel: "Trade for Physics 2",
+                location: "CCIS Faculty Hallway",
+                seller: "Dave N. (BSCS 2)",
+                verified: true,
+                date: "May 09",
+                status: "Available",
+                saved: false
+            }
+        ];
+
+        let currentCategory = 'All';
+
+        // Authentication logic
+        function handleAuthLogin(event) {
+            event.preventDefault();
+            const emailInput = document.getElementById('csuEmail').value.trim();
+            const alertBox = document.getElementById('authAlert');
+
+            if (!emailInput.endsWith('@carsu.edu.ph')) {
+                alertBox.textContent = "Error: Access restricted to official CSU email addresses ending in @carsu.edu.ph";
+                alertBox.className = "alert-box";
+                alertBox.style.display = "block";
+                return;
+            }
+
+            currentUser = emailInput;
+            document.getElementById('displayUserEmail').textContent = currentUser;
+
+            document.getElementById('authScreen').classList.remove('active');
+            document.getElementById('appScreen').classList.add('active');
+
+            renderListings(listings);
+            renderHistory();
+            showToast('Authenticated successfully with CSU domain.');
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('appScreen').classList.remove('active');
+            document.getElementById('authScreen').classList.add('active');
+            document.getElementById('csuEmail').value = '';
+            document.getElementById('csuStudentId').value = '';
+            showToast('Logged out securely.');
+        }
+
+        // Navigation Tabs
+        function switchAppTab(tabName, btnElement) {
+            document.querySelectorAll('.app-tab-content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
+
+            if (tabName === 'feed') {
+                document.getElementById('tabFeed').style.display = 'block';
+            } else if (tabName === 'swapper') {
+                document.getElementById('tabSwapper').style.display = 'block';
+                calculateTopUp();
+            } else if (tabName === 'history') {
+                document.getElementById('tabHistory').style.display = 'block';
+                renderHistory();
+            }
+            btnElement.classList.add('active');
+        }
+
+        // Metrics & Counts
+        function updateMetricsAndCounts() {
+            document.getElementById('count-all').textContent = listings.length;
+            document.getElementById('count-watchlist').textContent = listings.filter(i => i.saved).length;
+            document.getElementById('count-textbooks').textContent = listings.filter(i => i.category === 'Textbooks').length;
+            document.getElementById('count-uniforms').textContent = listings.filter(i => i.category === 'Uniforms').length;
+            document.getElementById('count-technology').textContent = listings.filter(i => i.category === 'Technology').length;
+            document.getElementById('count-dorm').textContent = listings.filter(i => i.category === 'Dorm').length;
+            document.getElementById('count-supplies').textContent = listings.filter(i => i.category === 'Supplies').length;
+        }
+
+        function renderListings(itemsToRender) {
+            const feed = document.getElementById('ledgerFeed');
+            const emptyState = document.getElementById('emptyState');
+
+            updateMetricsAndCounts();
+
+            if (itemsToRender.length === 0) {
+                feed.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            feed.innerHTML = itemsToRender.map(item => {
+                let statusClass = 'status-available';
+                if (item.status === 'Pending') statusClass = 'status-pending';
+                if (item.status === 'Completed') statusClass = 'status-completed';
+
+                return `
+                    <div class="ledger-row">
+                        <div class="item-main">
+                            <div class="item-meta-top">
+                                <span class="item-category-tag">${escapeHtml(item.category)}</span>
+                                <span class="item-condition">${escapeHtml(item.condition)}</span>
+                                <span class="item-status ${statusClass}">${escapeHtml(item.status)}</span>
+                            </div>
+                            <div class="item-title">${escapeHtml(item.title)}</div>
+                            <div class="item-details">
+                                <span class="item-location">📍 ${escapeHtml(item.location)}</span>
+                                <span class="item-seller">👤 ${escapeHtml(item.seller)} ${item.verified ? '<span style="color:#4ade80;" title="Verified CSU Student">✓</span>' : ''}</span>
+                                <span class="item-date">📅 ${escapeHtml(item.date)}</span>
+                            </div>
+                        </div>
+                        <div class="item-pricing">
+                            <div class="item-price">${escapeHtml(item.price)}</div>
+                            <div class="item-type">${escapeHtml(item.typeLabel || item.type)}</div>
+                        </div>
+                        <div class="item-actions">
+                            <button class="bookmark-btn ${item.saved ? 'saved' : ''}" onclick="toggleBookmark(${item.id})" title="Save Watchlist">
+                                ${item.saved ? '♥' : '♡'}
+                            </button>
+                            <button class="btn btn-secondary btn-small" onclick="openMessageModal(${item.id})">Contact</button>
+                            ${item.status !== 'Completed' ? `<button class="btn btn-secondary btn-small" onclick="markCompleted(${item.id})" title="Mark as Completed">Complete</button>` : ''}
+                            <button class="btn btn-secondary btn-small" style="color: #f87171; border-color: rgba(248,113,113,0.3);" onclick="openReportModal(${item.id})" title="Report Listing">Report</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterCategory(category, btnElement) {
+            currentCategory = category;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+            applyFilters();
+        }
+
+        function handleSearch() { applyFilters(); }
+        function handleSort() { applyFilters(); }
+
+        function toggleBookmark(itemId) {
+            const item = listings.find(i => i.id === itemId);
+            if (item) {
+                item.saved = !item.saved;
+                applyFilters();
+                showToast(item.saved ? 'Added to your watchlist.' : 'Removed from watchlist.');
+            }
+        }
+
+        function markCompleted(itemId) {
+            const item = listings.find(i => i.id === itemId);
+            if (item) {
+                item.status = 'Completed';
+                applyFilters();
+                renderHistory();
+                showToast('Listing marked as completed and archived.');
+            }
+        }
+
+        function applyFilters() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const typeFilterVal = document.getElementById('typeFilter').value;
+            const sortVal = document.getElementById('sortSelect').value;
+
+            let filtered = listings.filter(item => {
+                let matchesCat = true;
+                if (currentCategory === 'Watchlist') {
+                    matchesCat = item.saved;
+                } else if (currentCategory !== 'All') {
+                    matchesCat = item.category === currentCategory;
+                }
+
+                let matchesType = true;
+                if (typeFilterVal === 'cash') matchesType = item.type.includes('cash');
+                if (typeFilterVal === 'swap') matchesType = item.type.includes('swap');
+
+                const matchesQuery = item.title.toLowerCase().includes(query) || item.location.toLowerCase().includes(query) || item.seller.toLowerCase().includes(query);
+                return matchesCat && matchesType && matchesQuery;
+            });
+
+            if (sortVal === 'title') {
+                filtered.sort((a, b) => a.title.localeCompare(b.title));
+            } else {
+                filtered.sort((a, b) => b.id - a.id);
+            }
+
+            renderListings(filtered);
+        }
+
+        // Smart Top-Up Calculator
+        function calculateTopUp() {
+            const valA = parseFloat(document.getElementById('calcItemA').value) || 0;
+            const valB = parseFloat(document.getElementById('calcItemB').value) || 0;
+            const diff = valB - valA;
+            const display = document.getElementById('calcResultDisplay');
+
+            if (diff > 0) {
+                display.textContent = `₱${diff} Cash Top-Up Required`;
+            } else if (diff < 0) {
+                display.textContent = `₱${Math.abs(diff)} Cash Top-Up from Counterparty`;
+            } else {
+                display.textContent = `Even Exchange (Zero Top-Up)`;
+            }
+        }
+
+        function submitSmartSwapProposal() {
+            const notes = document.getElementById('calcNotes').value.trim() || 'Smart swap proposed via Swale ledger calculator.';
+            showToast('Smart swap proposal successfully transmitted.');
+            switchAppTab('feed', document.querySelector('.nav-tab-btn'));
+        }
+
+        // History Log
+        function renderHistory() {
+            const tbody = document.getElementById('historyTableBody');
+            const completedItems = listings.filter(i => i.status === 'Completed');
+
+            if (completedItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); font-family: var(--font-mono);">No completed transactions in archive.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = completedItems.map(item => `
+                <tr>
+                    <td><strong>${escapeHtml(item.title)}</strong></td>
+                    <td style="font-family: var(--font-mono); font-size: 11px; color: var(--accent);">${escapeHtml(item.category)}</td>
+                    <td>${escapeHtml(item.seller)}</td>
+                    <td style="font-family: var(--font-mono);">${escapeHtml(item.price)}</td>
+                    <td><span class="item-status status-completed">Completed</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // Modals
+        function openModal(modalId) { document.getElementById(modalId).classList.add('active'); }
+        function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+
+        function openMessageModal(itemId) {
+            currentSelectedItem = listings.find(i => i.id === itemId);
+            if (currentSelectedItem) {
+                document.getElementById('messageItemSubtitle').textContent = `Inquiring about: ${currentSelectedItem.title} (${currentSelectedItem.price}) from ${currentSelectedItem.seller}`;
+                document.getElementById('peerInitialMsg').textContent = `Hello! Interested in ${currentSelectedItem.title}. Meetup at ${currentSelectedItem.location}?`;
+                openModal('messageModal');
+            }
+        }
+
+        function openReportModal(itemId) {
+            currentReportItem = listings.find(i => i.id === itemId);
+            openModal('reportModal');
+        }
+
+        function handlePostSubmit(event) {
+            event.preventDefault();
+            const typeVal = document.getElementById('postType').value;
+            let typeLabel = "Cash Only";
+            if (typeVal === 'swap') typeLabel = "Swap / Trade";
+            if (typeVal === 'cash+swap') typeLabel = "Cash or Trade";
+
+            const newItem = {
+                id: Date.now(),
+                title: document.getElementById('postTitle').value,
+                category: document.getElementById('postCategory').value,
+                condition: document.getElementById('postCondition').value,
+                price: document.getElementById('postPrice').value,
+                type: typeVal,
+                typeLabel: typeLabel,
+                location: document.getElementById('postLocation').value,
+                seller: currentUser ? currentUser.split('@')[0] + " (CSU Student)" : "Student (CSU Ampayon)",
+                verified: true,
+                date: "Today",
+                status: "Available",
+                saved: false
+            };
+
+            listings.unshift(newItem);
+            applyFilters();
+            closeModal('postModal');
+            document.getElementById('postForm').reset();
+            showToast('Listing successfully added to campus ledger.');
+        }
+
+        function handleMessageSubmit(event) {
+            event.preventDefault();
+            const msgInput = document.getElementById('msgText');
+            const chatBox = document.getElementById('chatBox');
+
+            const userBubble = document.createElement('div');
+            userBubble.className = 'chat-bubble user';
+            userBubble.textContent = msgInput.value;
+            chatBox.appendChild(userBubble);
+
+            const userText = msgInput.value;
+            msgInput.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            setTimeout(() => {
+                const peerBubble = document.createElement('div');
+                peerBubble.className = 'chat-bubble peer';
+                peerBubble.textContent = `Got your message ("${userText}"). Let's finalize at CSU Ampayon campus!`;
+                chatBox.appendChild(peerBubble);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 800);
+
+            showToast('Message transmitted to CSU student peer.');
+        }
+
+        function handleReportSubmit(event) {
+            event.preventDefault();
+            closeModal('reportModal');
+            document.getElementById('reportDetails').value = '';
+            showToast('Listing reported to CSU campus moderation.');
+        }
+
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = text;
+            toast.classList.add('active');
+            setTimeout(() => { toast.classList.remove('active'); }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+    </script>
 </body>
 </html>
