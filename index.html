@@ -1313,8 +1313,8 @@
                                 <button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
                                 <button class="btn btn-secondary btn-small" onclick="deleteListing(${item.id}, this)">Delete</button>
                             ` : `
-                                ${item.status === 'Completed' ? '' : `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>
-                                <button class="btn btn-small" onclick="openDeal(${item.id}, 'swap')">Swap</button>`}
+                                ${item.status === 'Completed' ? '' : `${item.type.includes('cash') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>` : ''}
+                                ${item.type.includes('swap') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'swap')">Swap</button>` : ''}`}
                                 <button class="btn btn-secondary btn-small" onclick="openMessageModal(${item.id})">Message</button>
                                 <button class="btn btn-secondary btn-small" onclick="openReport(${item.id})">Report</button>
                             `}
