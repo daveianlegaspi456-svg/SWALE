@@ -872,6 +872,17 @@
         #authAlert { font-size: 13px; text-align: center; }
         #loginBtn { width: 100%; min-height: 48px; margin-top: var(--space-2); overflow-wrap: anywhere; }
         @media (max-width: 480px) { .auth-card { padding: var(--space-4) var(--space-2); } }
+        .pfp { display: inline-grid; place-items: center; overflow: hidden; background: var(--accent); color: #fff; font-weight: 700; border-radius: var(--radius); flex-shrink: 0; }
+        .pfp img, .msgr-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .msgr-avatar { overflow: hidden; }
+        .pfp-small { width: 36px; height: 36px; border: 0; padding: 0; cursor: pointer; }
+        .pfp-large { width: 160px; height: 160px; font-size: 56px; border: 4px solid var(--surface); margin-top: -80px; }
+        .profile-card { max-width: 720px; margin: 0 auto; background: var(--surface); border: var(--border-style); border-radius: var(--radius); overflow: hidden; }
+        .profile-cover { height: 150px; background: linear-gradient(135deg, var(--accent-hover), var(--surface-hover)); }
+        .profile-body { padding: 0 var(--space-3) var(--space-4); text-align: center; overflow-wrap: anywhere; }
+        .profile-body h1 { font-family: var(--font-serif); font-size: 28px; font-weight: 500; }
+        .profile-body > p { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: var(--space-2); }
+        .profile-body .offer-details { text-align: left; margin-top: var(--space-3); }
     </style>
 </head>
 <body>
@@ -914,11 +925,12 @@
                         <button class="nav-tab-btn active" role="tab" onclick="switchAppTab('feed', this)">Exchange Feed</button>
                         <button class="nav-tab-btn" role="tab" onclick="switchAppTab('history', this)">Activity & Log</button>
                         <button class="nav-tab-btn" role="tab" onclick="switchAppTab('messages', this)">Messages</button>
+                        <button class="nav-tab-btn" id="profileTabBtn" role="tab" onclick="switchAppTab('profile', this)">Profile</button>
                         <button class="nav-tab-btn" id="adminTabBtn" role="tab" onclick="switchAppTab('admin', this)">Admin</button>
                     </div>
 
                     <div class="user-pill">
-                        👤 <span id="displayUserEmail">student@carsu.edu.ph</span>
+                        <button type="button" id="headerAvatar" class="pfp pfp-small" aria-label="My profile" onclick="switchAppTab('profile', document.getElementById('profileTabBtn'))"></button> <span id="displayUserEmail">student@carsu.edu.ph</span>
                         <button class="btn btn-secondary btn-small" style="margin-left: 8px;" onclick="logout()">Log out</button>
                     </div>
                 </div>
@@ -1005,6 +1017,19 @@
                     <div id="reportList" class="ledger-feed"></div>
                     <div class="content-header" style="margin-top:32px;"><h1>Reference prices (₱)</h1></div>
                     <div id="priceTable" style="overflow-x:auto;"></div>
+                </div>
+
+                <div id="tabProfile" class="app-tab-content" style="display: none;">
+                    <div class="profile-card">
+                        <div class="profile-cover"></div>
+                        <div class="profile-body">
+                            <span id="profilePhoto" class="pfp pfp-large"></span>
+                            <h1 id="profileName"></h1>
+                            <p id="profileEmail"></p>
+                            <label class="btn">Change photo<input type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadAvatar(this)" hidden></label>
+                            <dl id="profileInfo" class="offer-details"></dl>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="tabMessages" class="app-tab-content" style="display: none;">
@@ -1238,6 +1263,7 @@
             document.getElementById('authScreen').classList.remove('active');
             document.getElementById('appScreen').classList.add('active');
             switchAppTab('feed', document.querySelector('.nav-tab-btn'));
+            loadProfile();
             await loadListings();
         }
 
@@ -1271,7 +1297,7 @@
             listings = data.map((row, i) => {
                 const mine = row.seller_id === userId;
                 const category = titleCase(row.category);
-                return { id: i + 1, dbId: row.id, title: row.title, description: row.description, category, condition: titleCase(row.condition),
+                return { id: i + 1, sellerId: row.seller_id, dbId: row.id, title: row.title, description: row.description, category, condition: titleCase(row.condition),
                     price: row.price === null ? (row.trade_terms || 'Trade') : '₱' + row.price, type: TYPES[row.transaction_type][0], type_label: TYPES[row.transaction_type][1],
                     location: row.meetup_location, status: titleCase(row.status), owner: mine ? currentUser : row.seller_id, seller: mine ? currentUser.split('@')[0] : 'CSU user',
                     verified: true, date: new Date(row.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }), emoji: getCategoryEmoji(category) };
@@ -1328,6 +1354,7 @@
             if (tabName === 'admin') { document.getElementById('tabAdmin').style.display = 'block'; renderAdmin(); }
             if (tabName === 'history') { document.getElementById('tabHistory').style.display = 'block'; renderHistory(); renderInbox(); loadDeals(); }
             if (tabName === 'messages') { document.getElementById('tabMessages').style.display = 'block'; loadChats(); }
+            if (tabName === 'profile') { document.getElementById('tabProfile').style.display = 'block'; loadProfile(); }
             btn.classList.add('active');
         }
 
@@ -1664,6 +1691,66 @@
 
         let chatId = null, chatItem = null, chatRows = [], convos = [], chatNames = {};
 
+        const avatarCache = {};
+
+        // Photos are private: fetch a temporary link for each one and reuse it for 50 minutes
+        async function loadAvatars(ids) {
+            const { data } = await db.from('public_profiles').select('id, avatar_url').in('id', ids);
+            for (const p of data || []) {
+                const old = avatarCache[p.id];
+                if (!p.avatar_url) { delete avatarCache[p.id]; continue; }
+                if (old && old.path === p.avatar_url && Date.now() - old.at < 3000000) continue;
+                const { data: link } = await db.storage.from('avatars').createSignedUrl(p.avatar_url, 3600);
+                if (link) avatarCache[p.id] = { path: p.avatar_url, url: link.signedUrl, at: Date.now() };
+            }
+        }
+
+        const avatarHtml = (id, name) => avatarCache[id] ? `<img src="${avatarCache[id].url}" alt="">` : escapeHtml(name.charAt(0).toUpperCase());
+
+        async function loadProfile() {
+            const { data, error } = await db.from('profiles').select('*').eq('id', userId).single();
+            if (error) return showToast('Could not load profile: ' + error.message);
+            await loadAvatars([userId]);
+            if (data.avatar_url && !avatarCache[userId]) {
+                const { data: link } = await db.storage.from('avatars').createSignedUrl(data.avatar_url, 3600);
+                if (link) avatarCache[userId] = { path: data.avatar_url, url: link.signedUrl, at: Date.now() };
+            }
+            const name = data.full_name || currentUser;
+            document.getElementById('headerAvatar').innerHTML = document.getElementById('profilePhoto').innerHTML = avatarHtml(userId, name);
+            document.getElementById('profileName').textContent = name;
+            document.getElementById('profileEmail').textContent = currentUser;
+            document.getElementById('profileInfo').innerHTML = [['College', data.college], ['Program', data.program], ['Year level', data.year_level],
+                ['My listings', listings.filter(i => i.owner === currentUser).length]]
+                .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(String(value ?? '—'))}</dd></div>`).join('');
+        }
+
+        async function uploadAvatar(input) {
+            const file = input.files[0];
+            input.value = '';
+            if (!file) return;
+            try {
+                // Crop to a centred square and shrink before uploading
+                const image = await createImageBitmap(file);
+                const side = Math.min(image.width, image.height);
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 400;
+                canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 400, 400);
+                const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.85));
+                const path = `${userId}/${crypto.randomUUID()}.jpg`;
+                const { error } = await db.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' });
+                if (error) return alert('Photo not uploaded: ' + error.message);
+                const old = avatarCache[userId]?.path;
+                const saved = await db.rpc('set_my_avatar', { p_path: path });
+                if (saved.error) return alert('Photo not saved: ' + saved.error.message);
+                if (old) await db.storage.from('avatars').remove([old]);
+                delete avatarCache[userId];
+                await loadProfile();
+                showToast('Profile photo updated.');
+            } catch (e) {
+                alert('That file could not be read as a photo.');
+            }
+        }
+
         const otherId = c => c.participant_one === userId ? c.participant_two : c.participant_one;
         const initial = name => escapeHtml(name.charAt(0).toUpperCase());
 
@@ -1675,6 +1762,7 @@
             if (c.error || m.error) return showToast('Could not load messages: ' + (c.error || m.error).message);
             chatNames = await fetchNames(c.data.map(otherId));
             convos = c.data;
+            await loadAvatars(c.data.map(otherId));
             chatRows = m.data;
             if (chatId && !convos.some(x => x.id === chatId)) closeChat();
             renderThreads();
@@ -1690,7 +1778,7 @@
                 if (!item) return '';
                 const name = chatNames[otherId(convo)] || 'CSU user';
                 return `<button type="button" class="msgr-thread${convo.id === chatId ? ' active' : ''}" onclick="openMessageModal(${item.id}, '${convo.id}')">
-                    <span class="msgr-avatar">${initial(name)}</span>
+                    <span class="msgr-avatar">${avatarHtml(otherId(convo), name)}</span>
                     <div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(item.title)}</small>
                     <small>${m.sender_id === userId ? 'You: ' : ''}${escapeHtml(m.content)}</small></div></button>`;
             }).join('') || '<p class="msgr-empty">No messages yet.</p>';
@@ -1721,7 +1809,7 @@
             const convo = convos.find(c => c.id === chatId);
             const name = convo ? chatNames[otherId(convo)] || 'CSU user' : item.seller;
             document.getElementById('modalActionTitle').textContent = name;
-            document.getElementById('chatAvatar').textContent = name.charAt(0).toUpperCase();
+            document.getElementById('chatAvatar').innerHTML = avatarHtml(convo ? otherId(convo) : item.sellerId, name);
             document.getElementById('messageItemSubtitle').textContent = `About: ${item.title}`;
             document.getElementById('msgr').classList.add('open');
             renderThreads();
