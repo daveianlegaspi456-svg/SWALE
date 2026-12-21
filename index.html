@@ -756,7 +756,7 @@
         /* Polish */
         .ledger-row { border-radius:14px; transition:transform .22s, box-shadow .22s, border-color .22s; }
         .ledger-row:hover { transform:translateY(-3px); box-shadow:0 14px 30px rgba(0,0,0,.45); border-color:rgba(234,88,12,.6); }
-        .item-thumb { width:112px; height:112px; object-fit:cover; border-radius:12px; }
+        .item-thumb { object-fit:cover; border-radius:12px; }
         .btn, .filter-btn, .form-control, .sort-select { border-radius:8px; transition:background .2s, border-color .2s, box-shadow .2s, transform .15s, filter .2s; }
         .btn:hover { filter:brightness(1.1); }
         .btn:active { transform:scale(.97); }
@@ -766,8 +766,18 @@
         .modal-overlay.active { backdrop-filter:blur(6px); }
         .modal-overlay.active > * { animation:popIn .25s ease-out; border-radius:16px; box-shadow:0 30px 60px rgba(0,0,0,.6); }
         @keyframes popIn { from { opacity:0; transform:translateY(14px) scale(.97); } }
-        @media (max-width:600px) { .item-thumb { width:80px; height:80px; } .slide-frame img#mainPhoto { height:260px; } }
+        @media (max-width:600px) { .slide-frame img#mainPhoto { height:260px; } }
         @media (prefers-reduced-motion: reduce) { .ledger-row, .btn { transition:none; } .modal-overlay.active > * { animation:none; } }
+    
+        /* Listing details panel */
+        #viewTitle { font-size:32px; line-height:1.2; margin:0 40px 14px 0; overflow-wrap:anywhere; }
+        #viewPrice { display:inline-block; font-size:22px; font-weight:700; color:#ff8a4c; background:rgba(234,88,12,.14); border:1px solid rgba(234,88,12,.4); border-radius:999px; padding:8px 18px; margin:0 0 18px; }
+        #viewDesc { font-size:15px; line-height:1.6; color:#d6dbd6; margin:0 0 20px; white-space:pre-line; overflow-wrap:anywhere; }
+        dl#viewFacts { display:grid; grid-template-columns:max-content 1fr; gap:0; margin:0; padding:4px 16px; border:1px solid rgba(255,255,255,.08); border-radius:14px; background:rgba(0,0,0,.22); }
+        dl#viewFacts dt, dl#viewFacts dd { margin:0; padding:11px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+        dl#viewFacts dt { padding-right:24px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:#8b948d; align-self:stretch; }
+        dl#viewFacts dd { font-weight:600; text-align:right; overflow-wrap:anywhere; }
+        dl#viewFacts dt:last-of-type, dl#viewFacts dd:last-of-type { border-bottom:0; }
     </style>
 </head>
 <body>
@@ -1154,6 +1164,10 @@
                     location: row.meetup_location, status: titleCase(row.status), owner: mine ? currentUser : row.seller_id, seller: mine ? currentUser.split('@')[0] : 'CSU user',
                     verified: true, date: new Date(row.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }), emoji: getCategoryEmoji(category) };
             });
+            const { data: marks, error: markError } = await db.from('bookmarks').select('listing_id').eq('user_id', userId);
+            if (markError) showToast('Could not load watchlist: ' + markError.message);
+            const saved = new Set((marks || []).map(m => m.listing_id));
+            watchlistIds = new Set(listings.filter(i => saved.has(i.dbId)).map(i => i.id));
             const paths = data.flatMap(row => row.listing_images.map(p => p.storage_path));
             if (paths.length) {
                 const { data: links, error: linkError } = await db.storage.from(BUCKET).createSignedUrls(paths, 3600);
@@ -1285,10 +1299,22 @@
         function handleSearch() { applyFilters(); }
         function handleSort() { applyFilters(); }
 
-        function toggleBookmark(id) {
-            if (watchlistIds.has(id)) { watchlistIds.delete(id); showToast('Removed from watchlist.'); }
-            else { watchlistIds.add(id); showToast('Added to watchlist.'); }
+        const savingBookmarks = new Set();
+
+        async function toggleBookmark(id) {
+            const dbId = listings.find(i => i.id === id).dbId;
+            if (savingBookmarks.has(dbId)) return;
+            savingBookmarks.add(dbId);
+            const removing = watchlistIds.has(id);
+            const { error } = removing
+                ? await db.from('bookmarks').delete().eq('user_id', userId).eq('listing_id', dbId)
+                : await db.from('bookmarks').insert({ user_id: userId, listing_id: dbId });
+            savingBookmarks.delete(dbId);
+            if (error) return showToast('Watchlist not saved: ' + error.message);
+            const item = listings.find(i => i.dbId === dbId);
+            if (item) removing ? watchlistIds.delete(item.id) : watchlistIds.add(item.id);
             applyFilters();
+            showToast(removing ? 'Removed from watchlist.' : 'Added to watchlist.');
         }
 
         function applyFilters() {
