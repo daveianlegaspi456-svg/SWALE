@@ -803,6 +803,31 @@
     
         .item-price { color:#ff6a1f; font-size:26px; font-weight:700; }
         #dealInfo.buy-price { color:#ff6a1f; font-size:28px; font-weight:700; }
+    
+        .msgr { display: grid; grid-template-columns: 320px 1fr; height: 70vh; min-height: 420px; max-width: 1000px; margin: 0 auto; border: 1px solid rgba(128,128,128,.25); border-radius: 16px; overflow: hidden; }
+        .msgr-side { border-right: 1px solid rgba(128,128,128,.25); overflow-y: auto; padding: 8px; }
+        .msgr-side h2 { padding: 8px; }
+        .msgr-thread { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .msgr-thread:hover, .msgr-thread.active { background: rgba(128,128,128,.18); }
+        .msgr-thread div, .msgr-head div { min-width: 0; }
+        .msgr-thread small, .msgr-head small { display: block; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .msgr-avatar { flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #0099ff, #a033ff); color: #fff; font-weight: 700; }
+        .msgr-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        .msgr-head { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid rgba(128,128,128,.25); }
+        .msgr-back { display: none; background: none; border: 0; color: #0084ff; font-size: 22px; cursor: pointer; }
+        #chatBox { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+        .msgr .bubble { max-width: 70%; padding: 8px 14px; border-radius: 18px; overflow-wrap: anywhere; background: rgba(128,128,128,.22); align-self: flex-start; }
+        .msgr .bubble.me { align-self: flex-end; background: #0084ff; color: #fff; }
+        #messageForm { display: flex; gap: 8px; padding: 10px; }
+        #msgText { flex: 1; min-width: 0; padding: 10px 16px; border: 0; border-radius: 20px; background: rgba(128,128,128,.18); color: inherit; font: inherit; }
+        #messageForm button { background: none; border: 0; color: #0084ff; font-size: 22px; cursor: pointer; }
+        .msgr-empty { margin: auto; opacity: .6; }
+        .msgr.open .msgr-empty, .msgr:not(.open) :is(.msgr-head, #chatBox, #messageForm) { display: none; }
+        @media (max-width: 700px) {
+            .msgr { grid-template-columns: 1fr; }
+            .msgr.open .msgr-side, .msgr:not(.open) .msgr-main { display: none; }
+            .msgr-back { display: block; }
+        }
     </style>
 </head>
 <body>
@@ -937,9 +962,21 @@
                 </div>
 
                 <div id="tabMessages" class="app-tab-content" style="display: none;">
-                    <div style="max-width: 1000px; margin: 0 auto;">
-                        <div class="content-header"><h1>Messages</h1></div>
-                        <div id="threadList" class="ledger-feed"></div>
+                    <div class="msgr" id="msgr">
+                        <aside class="msgr-side"><h2>Chats</h2><div id="threadList"></div></aside>
+                        <section class="msgr-main">
+                            <p class="msgr-empty">Select a chat to start messaging</p>
+                            <header class="msgr-head">
+                                <button type="button" class="msgr-back" onclick="closeChat()" aria-label="Back to chats">&#8592;</button>
+                                <span class="msgr-avatar" id="chatAvatar"></span>
+                                <div><strong id="modalActionTitle"></strong><small id="messageItemSubtitle"></small></div>
+                            </header>
+                            <div id="chatBox"></div>
+                            <form id="messageForm" onsubmit="handleMessageSubmit(event)">
+                                <input type="text" id="msgText" placeholder="Aa" maxlength="1000" autocomplete="off" aria-label="Message" required>
+                                <button type="submit" aria-label="Send">&#10148;</button>
+                            </form>
+                        </section>
                     </div>
                 </div>
 
@@ -1069,22 +1106,7 @@
     </div>
 
     <!-- MODAL: CHAT -->
-    <div class="modal-overlay" id="messageModal" role="dialog" aria-modal="true">
-        <div class="modal">
-            <button class="modal-close" onclick="closeModal('messageModal')">&times;</button>
-            <h2 id="modalActionTitle">Message seller</h2>
-            <p id="messageItemSubtitle" style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: var(--space-2);"></p>
-            <div class="chat-box" id="chatBox">
-                <div class="chat-bubble peer" id="peerInitialMsg">Hello! Interested in this item at CSU campus.</div>
-            </div>
-            <form id="messageForm" onsubmit="handleMessageSubmit(event)">
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <input type="text" id="msgText" class="form-control" placeholder="Type your message..." required>
-                </div>
-                <button type="submit" class="btn">Send message</button>
-            </form>
-        </div>
-    </div>
+    
 
     <div class="modal-overlay" id="reportModal" role="dialog" aria-modal="true"><div class="modal">
         <button class="modal-close" onclick="closeModal('reportModal')" aria-label="Close">&times;</button>
@@ -1563,9 +1585,10 @@
         function openModal(id) { document.getElementById(id).classList.add('active'); }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
 
-        let chatId = null, chatRows = [], convos = [], chatNames = {};
+        let chatId = null, chatItem = null, chatRows = [], convos = [], chatNames = {};
 
         const otherId = c => c.participant_one === userId ? c.participant_two : c.participant_one;
+        const initial = name => escapeHtml(name.charAt(0).toUpperCase());
 
         async function loadChats() {
             const [c, m] = await Promise.all([
@@ -1576,46 +1599,63 @@
             chatNames = await fetchNames(c.data.map(otherId));
             convos = c.data;
             chatRows = m.data;
+            if (chatId && !convos.some(x => x.id === chatId)) closeChat();
             renderThreads();
-            if (document.getElementById('messageModal').classList.contains('active')) renderChat();
+            renderChat();
         }
 
         function renderThreads() {
             const latest = new Map();
-            chatRows.forEach(m => latest.set(m.conversation_id, m));
+            chatRows.forEach(m => { latest.delete(m.conversation_id); latest.set(m.conversation_id, m); });
             document.getElementById('threadList').innerHTML = [...latest.values()].reverse().map(m => {
                 const convo = convos.find(c => c.id === m.conversation_id);
                 const item = convo && listings.find(i => i.dbId === convo.listing_id);
                 if (!item) return '';
-                return `<div class="action-box"><p><strong>${escapeHtml(chatNames[otherId(convo)] || 'CSU user')}</strong> about ${escapeHtml(item.title)}</p>
-                    <p>${m.sender_id === userId ? 'You: ' : ''}${escapeHtml(m.content)}</p>
-                    <button class="btn btn-small" onclick="openMessageModal(${item.id}, '${convo.id}')">Open chat</button></div>`;
-            }).join('') || '<p>No messages yet.</p>';
+                const name = chatNames[otherId(convo)] || 'CSU user';
+                return `<button type="button" class="msgr-thread${convo.id === chatId ? ' active' : ''}" onclick="openMessageModal(${item.id}, '${convo.id}')">
+                    <span class="msgr-avatar">${initial(name)}</span>
+                    <div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(item.title)}</small>
+                    <small>${m.sender_id === userId ? 'You: ' : ''}${escapeHtml(m.content)}</small></div></button>`;
+            }).join('') || '<p class="msgr-empty">No messages yet.</p>';
         }
 
         function renderChat() {
-            document.getElementById('chatBox').innerHTML = '';
+            const box = document.getElementById('chatBox');
+            const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+            box.innerHTML = '';
             chatRows.filter(m => m.conversation_id === chatId).forEach(addBubble);
+            if (atBottom) box.scrollTop = box.scrollHeight;
+        }
+
+        function closeChat() {
+            chatId = chatItem = null;
+            document.getElementById('msgr').classList.remove('open');
+            renderThreads();
         }
 
         async function openMessageModal(id, conversationId) {
-            currentSelectedItem = listings.find(i => i.id === id);
-            if (!currentSelectedItem) return;
-            chatId = conversationId || null;
+            const item = listings.find(i => i.id === id);
+            if (!item) return;
             document.getElementById('msgText').value = '';
-            renderChat();
-            openModal('messageModal');
+            switchAppTab('messages', document.querySelector('[onclick^="switchAppTab(\'messages\'"]'));
             await loadChats();
-            if (!chatId) chatId = convos.find(c => c.listing_id === currentSelectedItem.dbId)?.id || null;
+            chatItem = item;
+            chatId = conversationId || convos.find(c => c.listing_id === item.dbId && item.owner !== currentUser)?.id || null;
             const convo = convos.find(c => c.id === chatId);
-            document.getElementById('modalActionTitle').textContent = `Message ${convo ? chatNames[otherId(convo)] || 'CSU user' : currentSelectedItem.seller}`;
-            document.getElementById('messageItemSubtitle').textContent = `About: ${currentSelectedItem.title}`;
+            const name = convo ? chatNames[otherId(convo)] || 'CSU user' : item.seller;
+            document.getElementById('modalActionTitle').textContent = name;
+            document.getElementById('chatAvatar').textContent = name.charAt(0).toUpperCase();
+            document.getElementById('messageItemSubtitle').textContent = `About: ${item.title}`;
+            document.getElementById('msgr').classList.add('open');
+            renderThreads();
             renderChat();
+            const box = document.getElementById('chatBox');
+            box.scrollTop = box.scrollHeight;
         }
 
         // Check for new messages every 5 seconds while chat or the Messages tab is open
         setInterval(() => {
-            if (document.getElementById('messageModal').classList.contains('active') || document.getElementById('tabMessages').offsetParent) loadChats();
+            if (document.getElementById('tabMessages').offsetParent) loadChats();
         }, 5000);
 
         function openPost(id) {
@@ -1756,7 +1796,7 @@
 
         function addBubble(message) {
             const bubble = document.createElement('div');
-            bubble.className = 'chat-bubble ' + (message.sender_id === userId ? 'user' : 'peer');
+            bubble.className = 'bubble' + (message.sender_id === userId ? ' me' : '');
             bubble.textContent = message.content;
             document.getElementById('chatBox').appendChild(bubble);
         }
@@ -1765,9 +1805,9 @@
             event.preventDefault();
             const input = document.getElementById('msgText');
             const body = input.value.trim();
-            if (!body) return;
+            if (!body || !chatItem) return;
             if (!chatId) {
-                const { data, error } = await db.rpc('get_or_create_conversation', { p_listing_id: currentSelectedItem.dbId });
+                const { data, error } = await db.rpc('get_or_create_conversation', { p_listing_id: chatItem.dbId });
                 if (error) return alert('Message not sent: ' + error.message);
                 chatId = data;
             }
@@ -1775,6 +1815,8 @@
             if (error) return alert('Message not sent: ' + error.message);
             input.value = '';
             await loadChats();
+            const box = document.getElementById('chatBox');
+            box.scrollTop = box.scrollHeight;
         }
 
         function showToast(text) {
