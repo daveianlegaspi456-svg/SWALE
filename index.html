@@ -1212,7 +1212,10 @@
                     item.photo = item.photos[0];
                 });
             }
+            const sellers = await fetchNames(data.map(row => row.seller_id));
+            listings.forEach((item, i) => { if (item.owner !== currentUser) item.seller = sellers[data[i].seller_id] || item.seller; });
             applyFilters();
+            await loadDeals();
         }
 
         const BUCKET = 'listing-images';
@@ -1243,7 +1246,7 @@
 
             if (tabName === 'feed') document.getElementById('tabFeed').style.display = 'block';
             if (tabName === 'admin') { document.getElementById('tabAdmin').style.display = 'block'; renderAdmin(); }
-            if (tabName === 'history') { document.getElementById('tabHistory').style.display = 'block'; renderHistory(); renderInbox(); }
+            if (tabName === 'history') { document.getElementById('tabHistory').style.display = 'block'; renderHistory(); renderInbox(); loadDeals(); }
             btn.classList.add('active');
         }
 
@@ -1432,30 +1435,63 @@
             document.getElementById('topUpBox').style.display = 'block';
         }
 
-        function handleDealSubmit(event) {
+        const sendingDeals = new Set();
+        let dealHistory = [];
+
+        async function handleDealSubmit(event) {
             event.preventDefault();
-            closeModal('dealModal');
-            let message = 'Purchase request sent.';
-            if (dealMode === 'swap') {
+            const item = currentSelectedItem, swap = dealMode === 'swap';
+            if (sendingDeals.has(item.dbId)) return;
+            if (offers.some(o => o.listingId === item.dbId && o.mine && o.status === 'Pending')) return showToast('You already have a pending request for this item.');
+            const price = Number((String(item.price).replace(/,/g, '').match(/\d+(\.\d+)?/) || [0])[0]);
+            let top = price; // buying: the buyer pays the whole price
+            if (swap) {
                 const amount = cashTopUp ? Number(document.getElementById('topUpAmount').value) || 0 : 0;
-                const who = document.getElementById('topUpPayer').value === 'me' ? 'you pay' : 'owner pays';
-                message = amount ? `Swap offer sent: ${who} ₱${amount} top-up.` : 'Swap offer sent with no top-up.';
+                top = document.getElementById('topUpPayer').value === 'me' ? amount : -amount;
             }
-            const item = currentSelectedItem;
-            const swap = dealMode === 'swap';
-            offers.push({ id: Date.now(), itemId: item.id, title: item.title, category: item.category, price: item.price, from: currentUser, to: item.owner, turn: item.owner,
-                offer: swap ? document.getElementById('offerName').value : '',
-                topUp: swap && cashTopUp ? Number(document.getElementById('topUpAmount').value) || 0 : 0,
-                payer: document.getElementById('topUpPayer').value, status: 'Pending' });
-            showToast(message);
+            const requested = Math.max(price, top);
+            const description = swap ? `${document.getElementById('offerName').value.trim()} (${document.getElementById('offerCondition').value})` : 'Purchase request';
+            sendingDeals.add(item.dbId);
+            const { error } = await db.from('swap_proposals').insert({ listing_id: item.dbId, proposer_id: userId, receiver_id: item.owner,
+                offered_item_description: description, offered_item_value: requested - top, requested_item_value: requested });
+            sendingDeals.delete(item.dbId);
+            if (error) return alert('Request not sent: ' + error.message);
+            closeModal('dealModal');
+            await loadDeals();
+            showToast(swap ? 'Swap offer sent.' : 'Purchase request sent.');
+        }
+
+        async function loadDeals() {
+            const [proposals, txns] = await Promise.all([
+                db.from('swap_proposals').select('*').order('created_at', { ascending: false }),
+                db.from('transactions').select('*').order('created_at', { ascending: false })
+            ]);
+            if (proposals.error || txns.error) return showToast('Could not load requests: ' + (proposals.error || txns.error).message);
+            const names = await fetchNames([...proposals.data.flatMap(r => [r.proposer_id, r.receiver_id]), ...txns.data.flatMap(t => [t.buyer_id, t.seller_id])]);
+            offers = proposals.data.map(r => {
+                const item = listings.find(i => i.dbId === r.listing_id);
+                return { id: r.id, listingId: r.listing_id, itemId: item?.id, item, title: item ? item.title : 'Listing unavailable',
+                    mine: r.proposer_id === userId, proposerId: r.proposer_id,
+                    other: names[r.proposer_id === userId ? r.receiver_id : r.proposer_id] || 'CSU user',
+                    offer: r.offered_item_description, offered: Number(r.offered_item_value), top: Number(r.cash_top_up),
+                    status: r.status === 'rejected' ? 'Declined' : titleCase(r.status) };
+            });
+            dealHistory = txns.data.filter(t => t.status === 'completed').map(t => ({ listingId: t.listing_id, title: t.listing_title, category: titleCase(t.category),
+                seller: names[t.buyer_id === userId ? t.seller_id : t.buyer_id] || 'CSU user', price: t.agreed_price === null ? (t.agreed_terms || 'Swap') : '₱' + t.agreed_price }));
+            renderInbox();
+            renderHistory();
+        }
+
+        async function fetchNames(ids) {
+            const unique = [...new Set(ids)];
+            if (!unique.length) return {};
+            const { data } = await db.from('public_profiles').select('id, full_name').in('id', unique);
+            return Object.fromEntries((data || []).map(p => [p.id, p.full_name]));
         }
 
         function renderHistory() {
             const tbody = document.getElementById('historyTableBody');
-            const done = offers.filter(o => o.status === 'Completed');
-            const historyItems = done.filter(o => o.from === currentUser || o.to === currentUser)
-                .map(o => ({ title: o.title, category: o.category, seller: o.from === currentUser ? o.to : o.from, price: describeOffer(o) }))
-                .concat(listings.filter(i => i.status === 'Completed' && i.owner === currentUser && !done.some(o => o.itemId === i.id)));
+                        const historyItems = dealHistory.concat(listings.filter(i => i.status === 'Completed' && i.owner === currentUser && !dealHistory.some(t => t.listingId === i.dbId)));
 
             if (historyItems.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); font-family: var(--font-mono);">No completed transactions.</td></tr>`;
@@ -1597,21 +1633,22 @@
         }
 
         function describeOffer(o) {
-            if (!o.offer) return `Purchase at ${o.price}`;
-            const cash = o.topUp ? `, ${o.payer === 'me' ? o.from : 'the owner'} pays ₱${o.topUp}` : ', no cash';
-            return `Swap for ${o.offer}${cash}`;
+            if (o.offer === 'Purchase request' && o.offered === 0) return `wants to buy for ₱${o.top}`;
+            const cash = o.top > 0 ? `, buyer adds ₱${o.top}` : o.top < 0 ? `, owner adds ₱${-o.top}` : ', no cash';
+            return `offers ${o.offer}${cash}`;
         }
 
         function renderInbox() {
-            const mine = offers.filter(o => o.from === currentUser || o.to === currentUser).map(o => `<div class="action-box">
-                <p><strong>${escapeHtml(o.title)}</strong> (from ${escapeHtml(o.from)}): ${escapeHtml(describeOffer(o))}. ${o.status}.</p>
-                ${o.status === 'Pending' && o.turn === currentUser ? `
-                    <button class="btn btn-small" onclick="answerOffer(${o.id}, 'Accepted')">Accept</button>
-                    <button class="btn btn-secondary btn-small" onclick="answerOffer(${o.id}, 'Declined')">Decline</button>
-                    ${o.offer ? `<input type="number" min="0" id="counter${o.id}" class="search-input" value="${o.topUp}" aria-label="New top-up">
-                    <select id="payer${o.id}" class="sort-select" aria-label="Who pays"><option value="me" ${o.payer === 'me' ? 'selected' : ''}>Sender pays</option><option value="owner" ${o.payer === 'owner' ? 'selected' : ''}>Owner pays</option></select>
-                    <button class="btn btn-secondary btn-small" onclick="counterOffer(${o.id})">Change top-up</button>` : ''}` : ''}
-                </div>`);
+            const button = (label, call, secondary) => `<button class="btn btn-small${secondary ? ' btn-secondary' : ''}" onclick="${call}">${label}</button> `;
+            const mine = offers.map(o => {
+                let actions = '';
+                if (o.status === 'Pending') actions = o.mine ? button('Cancel request', `cancelOffer('${o.id}')`, true)
+                    : button('Accept', `answerOffer('${o.id}', true)`) + button('Decline', `answerOffer('${o.id}', false)`, true);
+                else if (o.status === 'Accepted' && !o.mine && o.item && o.item.status !== 'Completed') actions = button('Mark as completed', `completeDeal('${o.id}')`);
+                return `<div class="action-box">
+                <p><strong>${escapeHtml(o.title)}</strong>: ${o.mine ? 'You' : escapeHtml(o.other)} ${escapeHtml(o.mine ? describeOffer(o).replace('wants', 'want').replace('offers', 'offered') : describeOffer(o))}${o.mine ? ` (to ${escapeHtml(o.other)})` : ''}. <strong>${o.status}</strong></p>
+                ${actions}</div>`;
+            });
             const threads = [];
             listings.forEach(item => Object.keys(chats[item.id] || {}).forEach(buyer => {
                 if (buyer !== currentUser && item.owner !== currentUser) return;
@@ -1621,26 +1658,24 @@
             document.getElementById('inbox').innerHTML = mine.concat(threads).join('') || '<p>No offers or messages yet.</p>';
         }
 
-        function answerOffer(id, status) {
-            const offer = offers.find(o => o.id === id);
-            const item = listings.find(i => i.id === offer.itemId);
-            if (status === 'Accepted') {
-                if (!item || item.status !== 'Available') { showToast('This item is no longer available.'); return; }
-                item.status = 'Pending';
-                applyFilters();
-            }
-            offer.status = status;
-            renderInbox();
-            renderHistory();
+        async function runDeal(name, args, success) {
+            const { error } = await db.rpc(name, args);
+            if (error) alert(error.message);
+            else showToast(success);
+            await loadListings();
         }
 
-        function counterOffer(id) {
-            const offer = offers.find(o => o.id === id);
-            offer.topUp = Number(document.getElementById('counter' + id).value) || 0;
-            offer.payer = document.getElementById('payer' + id).value;
-            offer.turn = currentUser === offer.from ? offer.to : offer.from;
-            renderInbox();
-            showToast('New top-up sent.');
+        function answerOffer(id, accept) {
+            return runDeal('respond_to_proposal', { p_proposal: id, p_accept: accept }, accept ? 'Request accepted.' : 'Request declined.');
+        }
+
+        function cancelOffer(id) {
+            return runDeal('cancel_proposal', { p_proposal: id }, 'Request cancelled.');
+        }
+
+        function completeDeal(id) {
+            const o = offers.find(x => x.id === id);
+            return runDeal('complete_listing', { p_listing_id: o.listingId, p_buyer_id: o.proposerId }, 'Deal completed.');
         }
 
         function openReport(id) { reportId = id; openModal('reportModal'); }
