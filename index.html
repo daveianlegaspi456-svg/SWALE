@@ -750,15 +750,8 @@
                     Please use an official CSU email ending in <strong>@carsu.edu.ph</strong>
                 </div>
 
-                <button type="button" class="btn" onclick="goToCarsu()">Log in with myCSU</button>
-                <form id="returnForm" onsubmit="handleAuthLogin(event)" style="display:none;margin-top:16px;">
-                    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">After logging in on myCSU, come back to this tab. Prototype step: enter your CSU email so Swale knows who you are.</p>
-                    <div class="form-group">
-                        <label for="csuEmail">CSU email</label>
-                        <input type="email" id="csuEmail" class="form-control" placeholder="username@carsu.edu.ph" required>
-                    </div>
-                    <button type="submit" class="btn btn-secondary">Continue to Swale</button>
-                </form>
+                <button type="button" class="btn" id="loginBtn" onclick="signIn()">Log in with myCSU</button>
+<form id="profileForm" onsubmit="saveProfile(event)" style="display:none;margin-top:16px;text-align:left;"><div class="form-group"><label for="pName">Full name</label><input id="pName" class="form-control" type="text"  required></div><div class="form-group"><label for="pSid">Student ID</label><input id="pSid" class="form-control" type="text" pattern="\s*[A-Za-z0-9\-]{5,20}\s*" required></div><div class="form-group"><label for="pCollege">College</label><input id="pCollege" class="form-control" type="text"  required></div><div class="form-group"><label for="pProgram">Program</label><input id="pProgram" class="form-control" type="text"  required></div><div class="form-group"><label for="pYear">Year level</label><input id="pYear" class="form-control" type="number" min="1" max="6" required></div><button type="submit" class="btn">Save and continue</button></form>
 
                 <div style="margin-top: var(--space-3); text-align: center; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">
                     Authorized access restricted to active CSU Ampayon students & faculty.
@@ -1042,68 +1035,84 @@
         </div>
     </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-    const db = supabase.createClient(
-        'https://hzhwzpwfsgrfkoihdkhe.supabase.co',
-        'sb_publishable_jq3ckwOLH1Z7wkX-_lCoBA_ozCAWfCT'
-    );
-    db.from('listings').select('id').limit(1)
-        .then(result => console.log('Supabase test:', result));
-</script>
     <!-- SCRIPT -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script>
         let currentUser = null;
         let currentSelectedItem = null;
-        let listings = [
-            { id: 1, title: "Calculus Early Transcendentals (Stewart)", category: "Textbooks", condition: "Like New", price: "₱400", type: "cash+swap", type_label: "Cash or Trade", location: "CCIS Building Lobby", seller: "Althea S. (BSCS 3)", verified: true, date: "May 14", status: "Available", emoji: "📚" },
-            { id: 2, title: "Official CSU BSIT Uniform (Medium, Complete)", category: "Uniforms", condition: "Brand New", price: "₱280", type: "cash", type_label: "Cash Only", location: "CSU Gymnasium", seller: "Mark D. (BSIT 2)", verified: true, date: "May 13", status: "Available", emoji: "👔" },
-            { id: 3, title: "Casio Scientific Calculator fx-991ES Plus", category: "Technology", condition: "Good", price: "₱550", type: "cash", type_label: "Cash Only", location: "Engineering Library", seller: "Rica M. (BSECE 4)", verified: true, date: "May 12", status: "Pending", emoji: "🧮" },
-            { id: 4, title: "Kolin 3-Blade Desk Fan (Dorm Use)", category: "Dorm", condition: "Good", price: "₱300", type: "swap", type_label: "Swap / Trade", location: "Ampayon Student Dorms", seller: "Kenneth B. (BSME 1)", verified: false, date: "May 11", status: "Available", emoji: "🌀" }
-        ];
+        let listings = [];
         let watchlistIds = new Set();
         const accounts = {
             'student@carsu.edu.ph': { role: 'user' },
             'admin@carsu.edu.ph': { role: 'admin' }
         };
-        listings[0].owner = 'student@carsu.edu.ph';
         const chats = {};
         let offers = [];
         let reports = [];
         let editingId = null, reportId = null;
 
-        function goToCarsu() {
-            window.open('https://myschool.carsu.edu.ph/login', '_blank', 'noopener');
-            document.getElementById('returnForm').style.display = 'block';
+        const db = supabase.createClient('https://hzhwzpwfsgrfkoihdkhe.supabase.co', 'sb_publishable_jq3ckwOLH1Z7wkX-_lCoBA_ozCAWfCT');
+        let userId = null;
+
+        async function signIn() {
+            const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { hd: 'carsu.edu.ph', prompt: 'select_account' } } });
+            if (error) showAuthError(error.message);
         }
 
-        function handleAuthLogin(event) {
-            event.preventDefault();
-            const email = document.getElementById('csuEmail').value.trim().toLowerCase();
-            const alertBox = document.getElementById('authAlert');
-            const account = accounts[email] || { role: 'user' };
-            if (!email.endsWith('@carsu.edu.ph') || account.suspended) {
-                alertBox.textContent = account.suspended ? 'This account is suspended.' : 'Use your @carsu.edu.ph email.';
-                alertBox.style.display = 'block';
-                return;
-            }
-            accounts[email] = account;
-            alertBox.style.display = 'none';
-            event.target.reset();
-            currentUser = email;
-            document.getElementById('displayUserEmail').textContent = email;
-            document.getElementById('adminTabBtn').style.display = account.role === 'admin' ? '' : 'none';
+        function showAuthError(text) {
+            const box = document.getElementById('authAlert');
+            box.textContent = text;
+            box.style.display = 'block';
+        }
+
+        async function enterApp(user) {
+            const { data: profile, error } = await db.from('profiles').select('role, verification_status').eq('id', user.id).maybeSingle();
+            if (error) return showAuthError(error.message);
+            document.getElementById('loginBtn').style.display = profile ? '' : 'none';
+            document.getElementById('profileForm').style.display = profile ? 'none' : 'block';
+            if (!profile) { userId = user.id; return; }
+            if (profile.verification_status === 'suspended') return showAuthError('This account is suspended.');
+            userId = user.id;
+            currentUser = user.email.toLowerCase();
+            accounts[currentUser] = { role: profile.role === 'student' ? 'user' : 'admin' };
+            document.getElementById('authAlert').style.display = 'none';
+            document.getElementById('displayUserEmail').textContent = currentUser;
+            document.getElementById('adminTabBtn').style.display = profile.role === 'student' ? 'none' : '';
             document.getElementById('authScreen').classList.remove('active');
             document.getElementById('appScreen').classList.add('active');
             switchAppTab('feed', document.querySelector('.nav-tab-btn'));
-            applyFilters();
+            await loadListings();
         }
 
-        function logout() {
-            currentUser = null;
-            document.getElementById('returnForm').style.display = 'none';
-            document.getElementById('appScreen').classList.remove('active');
-            document.getElementById('authScreen').classList.add('active');
-            showToast('Logged out securely.');
+        async function saveProfile(event) {
+            event.preventDefault();
+            const value = id => document.getElementById(id).value.trim();
+            const { error } = await db.rpc('complete_profile', { p_full_name: value('pName'), p_student_id: value('pSid'), p_college: value('pCollege'), p_program: value('pProgram'), p_year_level: Number(value('pYear')) });
+            if (error) return showAuthError(error.message);
+            const { data } = await db.auth.getUser();
+            enterApp(data.user);
+        }
+
+        async function logout() {
+            await db.auth.signOut();
+            location.reload();
+        }
+
+        const TYPES = { cash: ['cash', 'Cash Only'], swap: ['swap', 'Swap / Trade'], cash_or_swap: ['cash+swap', 'Cash or Trade'] };
+        const titleCase = text => text.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+        async function loadListings() {
+            const { data, error } = await db.from('listings').select('*').order('created_at', { ascending: false });
+            if (error) return showToast(error.message);
+            listings = data.map((row, i) => {
+                const mine = row.seller_id === userId;
+                const category = titleCase(row.category);
+                return { id: i + 1, dbId: row.id, title: row.title, description: row.description, category, condition: titleCase(row.condition),
+                    price: row.price === null ? (row.trade_terms || 'Trade') : '₱' + row.price, type: TYPES[row.transaction_type][0], type_label: TYPES[row.transaction_type][1],
+                    location: row.meetup_location, status: titleCase(row.status), owner: mine ? currentUser : row.seller_id, seller: mine ? currentUser.split('@')[0] : 'CSU user',
+                    verified: true, date: new Date(row.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }), emoji: getCategoryEmoji(category) };
+            });
+            applyFilters();
         }
 
         let currentCategory = 'All';
@@ -1371,42 +1380,41 @@
                 const values = { postTitle: item.title, postDesc: item.description || '', postCategory: item.category, postCondition: item.condition, postPrice: item.price, postType: item.type, postLocation: item.location };
                 for (const key in values) document.getElementById(key).value = values[key];
             }
-            document.getElementById('postPhoto').required = !item;
+            document.getElementById('postPhoto').required = false;
             document.getElementById('postSubmit').textContent = item ? 'Save changes' : 'Publish to Exchange';
             openModal('postModal');
         }
 
-        function handlePostSubmit(event) {
+        async function handlePostSubmit(event) {
             event.preventDefault();
-            const value = key => document.getElementById(key).value;
-            const labels = { cash: 'Cash Only', swap: 'Swap / Trade', 'cash+swap': 'Cash or Trade' };
-            const data = { title: value('postTitle'), description: value('postDesc'), category: value('postCategory'), condition: value('postCondition'), price: value('postPrice'), type: value('postType'), type_label: labels[value('postType')], location: value('postLocation'), emoji: getCategoryEmoji(value('postCategory')) };
-            const files = [...document.getElementById('postPhoto').files];
-            const save = photos => {
-                if (photos) { data.photos = photos; data.photo = photos[0]; }
-                if (editingId) Object.assign(listings.find(i => i.id === editingId), data);
-                else listings.unshift({ ...data, id: Date.now(), owner: currentUser, seller: currentUser.split('@')[0] + ' (CSU)', verified: true, date: 'Today', status: 'Available' });
-                applyFilters();
-                closeModal('postModal');
-                showToast(editingId ? 'Changes saved.' : 'Listing published.');
-            };
-            if (!files.length) return save();
-            Promise.all(files.map(file => new Promise(done => {
-                const reader = new FileReader();
-                reader.onload = () => done(reader.result);
-                reader.readAsDataURL(file);
-            }))).then(save);
+            const value = key => document.getElementById(key).value.trim();
+            const type = value('postType') === 'cash+swap' ? 'cash_or_swap' : value('postType');
+            const amount = value('postPrice').replace(/[₱,\s]/g, '');
+            const price = /^\d+(\.\d+)?$/.test(amount) ? Number(amount) : null;
+            if (type !== 'swap' && price === null) return showToast('Enter the price as a number, like 350.');
+            const row = { title: value('postTitle'), description: value('postDesc'), category: value('postCategory').toLowerCase(),
+                condition: value('postCondition').toLowerCase().replace(/ /g, '_'), price, trade_terms: price === null ? value('postPrice') : null,
+                transaction_type: type, meetup_location: value('postLocation') };
+            const item = listings.find(i => i.id === editingId);
+            const query = item ? db.from('listings').update(row).eq('id', item.dbId) : db.from('listings').insert({ ...row, seller_id: userId });
+            const { data, error } = await query.select();
+            if (error || !data.length) return showToast(error ? error.message : 'You cannot change this listing.');
+            closeModal('postModal');
+            await loadListings();
+            showToast(item ? 'Changes saved.' : 'Listing published.');
         }
 
-        function setStatus(id, status) {
-            listings.find(i => i.id === id).status = status;
-            if (status === 'Completed') offers.filter(o => o.itemId === id && o.status === 'Accepted').forEach(o => o.status = 'Completed');
-            applyFilters();
-            showToast(`Status changed to ${status}.`);
+        async function setStatus(id, status) {
+            const item = listings.find(i => i.id === id);
+            const { data, error } = await db.from('listings').update({ status: status.toLowerCase() }).eq('id', item.dbId).select();
+            await loadListings();
+            showToast(error ? error.message : data.length ? `Status changed to ${status}.` : 'You cannot change this listing.');
         }
 
-        function deleteListing(id, button) {
+        async function deleteListing(id, button) {
             if (button.textContent !== 'Confirm delete') { button.textContent = 'Confirm delete'; return; }
+            const { data, error } = await db.from('listings').delete().eq('id', listings.find(i => i.id === id).dbId).select();
+            if (error || !data.length) return showToast(error ? error.message : 'You cannot delete this listing.');
             removeListing(id);
             showToast('Listing deleted.');
         }
@@ -1520,6 +1528,11 @@
         function escapeHtml(str) {
             return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
+    
+        db.auth.onAuthStateChange((event, session) => {
+            // setTimeout avoids calling Supabase from inside its own callback
+            if (session && !currentUser) setTimeout(() => { if (!currentUser) enterApp(session.user); }, 0);
+        });
     </script>
 </body>
 </html>
