@@ -829,6 +829,31 @@
             .msgr.open .msgr-side, .msgr:not(.open) .msgr-main { display: none; }
             .msgr-back { display: block; }
         }
+        .offer-group { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin-top: var(--space-3); }
+        .offer-group span { color: var(--accent); }
+        .offer-card { background: var(--surface); border: var(--border-style); border-left: 3px solid var(--border); border-radius: var(--radius); padding: var(--space-3); margin-top: var(--space-2); }
+        .offer-card.pending { border-left-color: var(--accent); }
+        .offer-card.accepted { border-left-color: var(--success); }
+        .offer-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2); }
+        .offer-top > div { min-width: 0; overflow-wrap: anywhere; }
+        .offer-top small, .offer-details dt { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+        .offer-top h3 { font-family: var(--font-serif); font-size: 20px; font-weight: 500; }
+        .offer-badge { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; padding: 4px 10px; border: 1px solid currentColor; border-radius: var(--radius); color: var(--text-muted); }
+        .pending .offer-badge { color: var(--accent); }
+        .accepted .offer-badge { color: #4ade80; }
+        .offer-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+        .offer-details div { background: var(--bg); border: var(--border-style); border-radius: var(--radius); padding: 10px 12px; overflow-wrap: anywhere; }
+        .offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
+        .offer-empty { color: var(--text-muted); padding: var(--space-3); border: 1px dashed var(--border); text-align: center; }
+        .log-table { width: 100%; background: var(--surface); border: var(--border-style); }
+        .log-table tbody tr:hover { background: var(--surface-hover); }
+        @media (max-width: 700px) {
+            .log-table thead { display: none; }
+            .log-table, .log-table tbody, .log-table tr, .log-table td { display: block; }
+            .log-table tr { border-bottom: var(--border-style); padding: var(--space-1) 0; }
+            .log-table td { border: 0; padding: 4px 12px; }
+            .log-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); }
+        }
     </style>
 </head>
 <body>
@@ -992,7 +1017,7 @@
                             <h1>Campus Transaction & Activity Log</h1>
                             <span style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">Archived CSU Ampayon records</span>
                         </div>
-                        <table class="history-table">
+                        <table class="history-table log-table">
                             <thead>
                                 <tr>
                                     <th>Item Title</th>
@@ -1565,11 +1590,11 @@
 
             tbody.innerHTML = historyItems.map(item => `
                 <tr>
-                    <td><strong>${escapeHtml(item.title)}</strong></td>
-                    <td style="font-family: var(--font-mono); font-size: 11px; color: var(--accent);">${escapeHtml(item.category)}</td>
-                    <td>${escapeHtml(item.seller)}</td>
-                    <td style="font-family: var(--font-mono);">${escapeHtml(item.price)}</td>
-                    <td><span class="item-status status-completed">Completed</span></td>
+                    <td data-label="Item"><strong>${escapeHtml(item.title)}</strong></td>
+                    <td data-label="Category" style="font-family: var(--font-mono); font-size: 11px; color: var(--accent);">${escapeHtml(item.category)}</td>
+                    <td data-label="With">${escapeHtml(item.seller)}</td>
+                    <td data-label="Terms" style="font-family: var(--font-mono);">${escapeHtml(item.price)}</td>
+                    <td data-label="Status"><span class="item-status status-completed">Completed</span></td>
                 </tr>
             `).join('');
         }
@@ -1763,18 +1788,39 @@
             return `offers ${o.offer}${cash}`;
         }
 
+        function offerCard(o) {
+            const button = (label, call, secondary) => `<button class="btn btn-small${secondary ? ' btn-secondary' : ''}" onclick="${call}">${label}</button>`;
+            const buying = o.offer === 'Purchase request';
+            let actions = '';
+            if (o.status === 'Pending') actions = o.mine ? button('Cancel request', `cancelOffer('${o.id}')`, true)
+                : button('Accept', `answerOffer('${o.id}', true)`) + button('Decline', `answerOffer('${o.id}', false)`, true);
+            else if (o.status === 'Accepted' && !o.mine && o.item && o.item.status !== 'Completed') actions = button('Mark as completed', `completeDeal('${o.id}')`);
+            const amount = Math.abs(o.top);
+            const cash = buying ? `₱${o.top}` : !o.top ? 'No cash' : (o.top > 0) === o.mine ? `You add ₱${amount}` : `${o.top > 0 ? 'Buyer' : 'Owner'} adds ₱${amount}`;
+            const item = buying ? 'Purchase with cash' : escapeHtml(o.offer);
+            return `<article class="offer-card ${o.status.toLowerCase()}">
+                <div class="offer-top"><div><small>${buying ? 'Buy request' : 'Swap offer'} ${o.mine ? 'to' : 'from'} ${escapeHtml(o.other)}</small><h3>${escapeHtml(o.title)}</h3></div>
+                    <span class="offer-badge">${o.status}</span></div>
+                <dl class="offer-details">
+                    <div><dt>${o.mine ? 'You offer' : 'They offer'}</dt><dd>${item}</dd></div>
+                    <div><dt>${buying ? 'Price' : 'Cash top-up'}</dt><dd>${cash}</dd></div>
+                </dl>
+                ${actions ? `<div class="offer-actions">${actions}</div>` : ''}</article>`;
+        }
+
         function renderInbox() {
-            const button = (label, call, secondary) => `<button class="btn btn-small${secondary ? ' btn-secondary' : ''}" onclick="${call}">${label}</button> `;
-            const mine = offers.map(o => {
-                let actions = '';
-                if (o.status === 'Pending') actions = o.mine ? button('Cancel request', `cancelOffer('${o.id}')`, true)
-                    : button('Accept', `answerOffer('${o.id}', true)`) + button('Decline', `answerOffer('${o.id}', false)`, true);
-                else if (o.status === 'Accepted' && !o.mine && o.item && o.item.status !== 'Completed') actions = button('Mark as completed', `completeDeal('${o.id}')`);
-                return `<div class="action-box">
-                <p><strong>${escapeHtml(o.title)}</strong>: ${o.mine ? 'You' : escapeHtml(o.other)} ${escapeHtml(o.mine ? describeOffer(o).replace('wants', 'want').replace('offers', 'offered') : describeOffer(o))}${o.mine ? ` (to ${escapeHtml(o.other)})` : ''}. <strong>${o.status}</strong></p>
-                ${actions}</div>`;
-            });
-            document.getElementById('inbox').innerHTML = mine.join('') || '<p>No offers yet.</p>';
+            const groups = [
+                ['Needs your response', o => !o.mine && (o.status === 'Pending' || (o.status === 'Accepted' && o.item && o.item.status !== 'Completed'))],
+                ['Waiting for the owner', o => o.mine && o.status === 'Pending'],
+                ['Past offers', () => true]
+            ];
+            let rest = offers;
+            const html = groups.map(([title, test]) => {
+                const found = rest.filter(test);
+                rest = rest.filter(o => !found.includes(o));
+                return found.length ? `<h2 class="offer-group">${title} <span>${found.length}</span></h2>${found.map(offerCard).join('')}` : '';
+            }).join('');
+            document.getElementById('inbox').innerHTML = html || '<p class="offer-empty">No offers yet.</p>';
         }
 
         async function runDeal(name, args, success) {
