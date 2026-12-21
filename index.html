@@ -732,6 +732,13 @@
         .swap-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: var(--space-3); background: var(--bg); border: var(--border-style); border-radius: 10px; }
         .swap-choice button { min-height: 44px; border: none; border-radius: 7px; background: none; color: var(--text-muted); font: 500 14px var(--font-sans); cursor: pointer; }
         .swap-choice button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+    
+        .upload-box { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:24px 16px; margin-top:6px; border:2px dashed rgba(234,88,12,.55); border-radius:10px; background:rgba(234,88,12,.07); text-align:center; cursor:pointer; text-transform:none; }
+        .upload-box:hover, .upload-box:focus-within { border-color:#ea580c; background:rgba(234,88,12,.15); }
+        .upload-input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+        .upload-icon { font-size:30px; }
+        #uploadPreview { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+        #uploadPreview img { width:64px; height:64px; object-fit:cover; border-radius:8px; }
     </style>
 </head>
 <body>
@@ -901,7 +908,13 @@
                     <label for="postTitle">Item title</label>
                     <input type="text" id="postTitle" class="form-control" placeholder="e.g., Calculus 9th Edition" required>
                 </div>
-                <div class="form-group"><label for="postDesc">Description</label><textarea id="postDesc" class="form-control" rows="2" required></textarea></div><div class="form-group"><label for="postPhoto">Photo</label><input type="file" id="postPhoto" class="form-control" accept="image/*" multiple></div>
+                <div class="form-group"><label for="postDesc">Description</label><textarea id="postDesc" class="form-control" rows="2" required></textarea></div><div class="form-group"><span style="display:block;">Photos</span>
+                    <label class="upload-box"><input type="file" id="postPhoto" class="upload-input" accept="image/*" multiple>
+                        <span class="upload-icon" aria-hidden="true">📷</span>
+                        <strong id="uploadText">Choose photos or drag them here</strong>
+                        <small>Up to 5 images, 5 MB each</small>
+                    </label>
+                    <div id="uploadPreview"></div></div>
                 <div class="form-group">
                     <label for="postCategory">Category</label>
                     <select id="postCategory" class="form-control" required>
@@ -1371,11 +1384,27 @@
             `).join('');
         }
 
+        let slides = [], slideIndex = 0;
+
+        function showSlide(step) {
+            slideIndex = (slideIndex + step + slides.length) % slides.length;
+            document.getElementById('mainPhoto').src = slides[slideIndex];
+            document.getElementById('slideCount').textContent = `${slideIndex + 1} / ${slides.length}`;
+        }
+
         function openView(id) {
             const item = listings.find(i => i.id === id);
             document.getElementById('viewTitle').textContent = item.title;
-            document.getElementById('viewPhoto').innerHTML = item.photo
-                ? `<div style="width:100%"><img id="mainPhoto" src="${item.photo}" alt="${escapeHtml(item.title)}">${item.photos.length > 1 ? item.photos.map((src, n) => `<img src="${src}" alt="Photo ${n + 1}" style="width:56px;height:56px;object-fit:cover;margin:4px;cursor:pointer;" onclick="document.getElementById('mainPhoto').src = this.src">`).join('') : ''}</div>`
+            slides = item.photos || [];
+            slideIndex = 0;
+            const arrow = 'position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:24px;cursor:pointer;';
+            document.getElementById('viewPhoto').innerHTML = slides.length
+                ? `<div style="position:relative;width:100%;text-align:center;">
+                    <img id="mainPhoto" src="${slides[0]}" alt="${escapeHtml(item.title)}" style="width:100%;height:360px;object-fit:contain;">
+                    ${slides.length > 1 ? `<button type="button" aria-label="Previous photo" style="${arrow}left:8px;" onclick="showSlide(-1)">‹</button>
+                    <button type="button" aria-label="Next photo" style="${arrow}right:8px;" onclick="showSlide(1)">›</button>
+                    <div id="slideCount">1 / ${slides.length}</div>` : ''}
+                  </div>`
                 : `<div><span>${item.emoji}</span>No photo uploaded</div>`;
             document.getElementById('viewPrice').textContent = `${item.price} (${item.type_label})`;
             document.getElementById('viewDesc').textContent = item.description || '';
@@ -1439,7 +1468,8 @@
             button.disabled = false;
             closeModal('postModal');
             await loadListings();
-            showToast(photoError ? 'Listing saved, but photos failed: ' + photoError.message : item ? 'Changes saved.' : 'Listing published.');
+            if (photoError) alert('Listing saved, but photos failed: ' + photoError.message);
+            else showToast(item ? 'Changes saved.' : 'Listing published.');
         }
 
         async function setStatus(id, status) {
@@ -1573,6 +1603,18 @@
             // setTimeout avoids calling Supabase from inside its own callback
             if (session && !currentUser) setTimeout(() => { if (!currentUser) enterApp(session.user); }, 0);
         });
+    
+        const photoInput = document.getElementById('postPhoto');
+        function showPreviews() {
+            const files = [...photoInput.files];
+            document.getElementById('uploadText').textContent = files.length ? `${files.length} photo${files.length > 1 ? 's' : ''} selected` : 'Choose photos or drag them here';
+            const box = document.getElementById('uploadPreview');
+            box.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+            box.replaceChildren(...files.map(file => Object.assign(new Image(), { src: URL.createObjectURL(file), alt: file.name })));
+        }
+        photoInput.addEventListener('change', showPreviews);
+        // reset fires before the fields are cleared, so wait one tick
+        document.getElementById('postForm').addEventListener('reset', () => setTimeout(showPreviews, 0));
     </script>
 </body>
 </html>
