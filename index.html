@@ -1041,7 +1041,15 @@
             </div>
         </div>
     </footer>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+    const db = supabase.createClient(
+        'https://hzhwzpwfsgrfkoihdkhe.supabase.co',
+        'sb_publishable_jq3ckwOLH1Z7wkX-_lCoBA_ozCAWfCT'
+    );
+    db.from('listings').select('id').limit(1)
+        .then(result => console.log('Supabase test:', result));
+</script>
     <!-- SCRIPT -->
     <script>
         let currentUser = null;
