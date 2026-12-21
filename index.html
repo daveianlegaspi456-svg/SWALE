@@ -960,6 +960,8 @@
                 <div id="tabAdmin" class="app-tab-content" style="display: none;">
                     <div class="content-header"><h1>Flagged listings</h1></div>
                     <div id="reportList" class="ledger-feed"></div>
+                    <div class="content-header" style="margin-top:32px;"><h1>Reference prices (₱)</h1></div>
+                    <div id="priceTable" style="overflow-x:auto;"></div>
                 </div>
 
                 <div id="tabMessages" class="app-tab-content" style="display: none;">
@@ -1076,6 +1078,10 @@
                     <input type="text" id="offerName" class="form-control" placeholder="e.g., Drafting set">
                 </div>
                 <div id="itemFields">
+                <div class="form-group">
+                    <label for="offerCategory">Your item's category</label>
+                    <select id="offerCategory" class="form-control" onchange="hideSuggestion()"><option value="textbooks">Textbooks</option><option value="uniforms">Uniforms</option><option value="technology">Technology</option><option value="dorm">Dorm</option><option value="supplies">Supplies</option></select>
+                </div>
                 
                 <div class="form-group">
                     <label for="offerCondition">Your item's condition</label>
@@ -1345,7 +1351,7 @@
                                 <button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
                                 <button class="btn btn-secondary btn-small" onclick="deleteListing(${item.id}, this)">Delete</button>
                             ` : `
-                                ${item.status === 'Completed' ? '' : `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>
+                                ${item.status !== 'Available' ? '' : `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>
                                 <button class="btn btn-small" onclick="openDeal(${item.id}, 'swap')">Swap</button>`}
                                 <button class="btn btn-secondary btn-small" onclick="openMessageModal(${item.id})">Message</button>
                                 <button class="btn btn-secondary btn-small" onclick="openReport(${item.id})">Report</button>
@@ -1426,27 +1432,53 @@
             document.getElementById('itemFields').style.display = buying ? 'none' : 'block';
             document.getElementById('includeBox').style.display = buying ? 'none' : 'grid';
             setSwapType(false);
+            document.getElementById('offerCategory').value = item.category.toLowerCase();
             document.getElementById('offerCondition').value = 'Good';
             document.getElementById('dealSubmit').textContent = buying ? 'Confirm purchase request' : 'Send swap offer';
             openModal('dealModal');
         }
 
-        // Smart top-up for swaps: based on the condition ratings only, applied to the listing's price.
-        const conditionRate = { 'Brand New': 1, 'Like New': 0.8, 'Good': 0.65, 'Fair': 0.45 };
+        // Suggested top-up: difference between the two items' reference values (category and condition)
+        const CATEGORIES = ['textbooks', 'uniforms', 'technology', 'dorm', 'supplies'];
+        const CONDITIONS = ['brand_new', 'like_new', 'good', 'fair'];
 
-        function calculateTopUp() {
-            const match = String(currentSelectedItem.price).replace(/,/g, '').match(/\d+(\.\d+)?/);
-            const theirs = currentSelectedItem.condition;
-            const mine = document.getElementById('offerCondition').value;
-            const diff = match ? Math.round(match[0] * (conditionRate[theirs] - conditionRate[mine])) : 0;
+        async function calculateTopUp() {
+            const category = currentSelectedItem.category.toLowerCase();
+            const condition = currentSelectedItem.condition.toLowerCase().replace(/ /g, '_');
+            const myCategory = document.getElementById('offerCategory').value;
+            const myCondition = document.getElementById('offerCondition').value.toLowerCase().replace(/ /g, '_');
+            const { data, error } = await db.from('reference_prices').select('*');
+            const find = (cat, con) => data?.find(r => r.category === cat && r.condition === con);
+            const theirs = find(category, condition), mine = find(myCategory, myCondition);
             const display = document.getElementById('calcResultDisplay');
-            if (!match) display.textContent = 'Agree on a top-up with the owner';
-            else if (diff > 0) display.textContent = `Suggested top-up: you pay ₱${diff}`;
+            const basis = document.getElementById('calcBasis');
+            if (error || !theirs || !mine) {
+                display.textContent = 'No reference price yet';
+                basis.textContent = 'Agree on a top-up with the owner.';
+                return;
+            }
+            const diff = Math.round(theirs.value - mine.value);
+            if (diff > 0) display.textContent = `Suggested top-up: you pay ₱${diff}`;
             else if (diff < 0) display.textContent = `Suggested top-up: owner pays you ₱${-diff}`;
-            else display.textContent = 'Same condition, no top-up';
-            document.getElementById('calcBasis').textContent = `Their item: ${theirs}. Yours: ${mine}.`;
+            else display.textContent = 'Equal value, no top-up';
+            basis.textContent = `Reference value: theirs ₱${Number(theirs.value)}, yours ₱${Number(mine.value)}.`;
             document.getElementById('topUpPayer').value = diff < 0 ? 'owner' : 'me';
             document.getElementById('topUpAmount').value = Math.abs(diff);
+        }
+
+        async function renderPrices() {
+            const { data, error } = await db.from('reference_prices').select('*');
+            const box = document.getElementById('priceTable');
+            if (error) return box.innerHTML = `<p>Could not load prices: ${escapeHtml(error.message)}</p>`;
+            box.innerHTML = `<table class="history-table"><thead><tr><th>Category</th>${CONDITIONS.map(c => `<th>${titleCase(c)}</th>`).join('')}</tr></thead><tbody>${CATEGORIES.map(cat =>
+                `<tr><td>${titleCase(cat)}</td>${CONDITIONS.map(con => `<td><input type="number" min="0" class="form-control" style="min-width:80px" aria-label="${titleCase(cat)} ${titleCase(con)}"
+                    value="${Number(data.find(r => r.category === cat && r.condition === con)?.value ?? 0)}" onchange="savePrice('${cat}', '${con}', this.value)"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        }
+
+        async function savePrice(category, condition, value) {
+            if (value === '' || Number(value) < 0) return showToast('Enter 0 or more.');
+            const { data, error } = await db.from('reference_prices').update({ value: Number(value) }).match({ category, condition }).select();
+            showToast(error ? error.message : data.length ? 'Price saved.' : 'Only an admin can change prices.');
         }
 
         let cashTopUp = false;
@@ -1463,8 +1495,8 @@
 
         function hideSuggestion() { document.getElementById('topUpBox').style.display = 'none'; }
 
-        function showSuggestion() {
-            calculateTopUp();
+        async function showSuggestion() {
+            await calculateTopUp();
             document.getElementById('topUpBox').style.display = 'block';
         }
 
@@ -1488,7 +1520,7 @@
             const { error } = await db.from('swap_proposals').insert({ listing_id: item.dbId, proposer_id: userId, receiver_id: item.owner,
                 offered_item_description: description, offered_item_value: requested - top, requested_item_value: requested });
             sendingDeals.delete(item.dbId);
-            if (error) return alert('Request not sent: ' + error.message);
+            if (error) { alert('Request not sent: ' + error.message); closeModal('dealModal'); return loadListings(); }
             closeModal('dealModal');
             await loadDeals();
             showToast(swap ? 'Swap offer sent.' : 'Purchase request sent.');
@@ -1686,6 +1718,7 @@
             const files = [...document.getElementById('postPhoto').files];
             if (files.length > 5 || files.some(f => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024)) return showToast('Choose up to 5 JPG, PNG or WebP images, 5 MB each.');
             const item = listings.find(i => i.id === editingId);
+            if (!files.length && !item?.images?.length) return showToast('Add at least one photo.');
             const button = document.getElementById('postSubmit');
             if (button.disabled) return;
             button.disabled = true;
@@ -1783,6 +1816,7 @@
         }
 
         async function renderAdmin() {
+            renderPrices();
             const list = document.getElementById('reportList');
             const { data, error } = await db.from('reports').select('*').eq('status', 'pending').order('created_at', { ascending: false });
             if (error) return list.innerHTML = `<p>Could not load reports: ${escapeHtml(error.message)}</p>`;
