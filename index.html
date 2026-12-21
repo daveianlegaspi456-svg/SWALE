@@ -800,6 +800,9 @@
             .ledger-row > .item-pricing { grid-column:1 / -1; grid-row:2; flex-direction:row; align-items:baseline; justify-content:flex-start; gap:10px; }
             .ledger-row > .item-actions { grid-column:1 / -1; grid-row:3; display:flex; flex-wrap:wrap; justify-content:flex-start; }
         }
+    
+        .item-price { color:#ff6a1f; font-size:26px; font-weight:700; }
+        #dealInfo.buy-price { color:#ff6a1f; font-size:28px; font-weight:700; }
     </style>
 </head>
 <body>
@@ -1380,6 +1383,7 @@
             document.getElementById('dealForm').reset();
             document.getElementById('dealTitle').textContent = `${mode === 'buy' ? 'Buy' : 'Swap'}: ${item.title}`;
             const buying = mode === 'buy';
+            document.getElementById('dealInfo').classList.toggle('buy-price', buying);
             document.getElementById('dealInfo').textContent = buying ? `Price: ${item.price}` : `${item.condition}, from ${item.seller}. Meetup: ${item.location}.`;
             document.getElementById('offerNameGroup').style.display = buying ? 'none' : 'block';
             document.getElementById('offerName').required = !buying;
