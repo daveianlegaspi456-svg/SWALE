@@ -1112,7 +1112,7 @@
     <div class="modal-overlay" id="reportModal" role="dialog" aria-modal="true"><div class="modal">
         <button class="modal-close" onclick="closeModal('reportModal')" aria-label="Close">&times;</button>
         <h2 id="reportModalTitle">Report listing</h2>
-        <form onsubmit="handleReport(event)"><div class="form-group"><label for="reportReason">Reason</label><select id="reportReason" class="form-control"><option>Suspicious</option><option>Duplicate</option><option>Misleading</option></select></div><button type="submit" class="btn">Send report</button></form>
+        <form onsubmit="handleReport(event)"><div class="form-group"><label for="reportReason">Reason</label><select id="reportReason" class="form-control"><option value="incorrect_category_or_pricing">Incorrect category or pricing</option><option value="unavailable">Item is unavailable</option><option value="unauthorized_seller">Unauthorized seller</option></select></div><button type="submit" class="btn">Send report</button></form>
     </div></div>
 
     <div class="modal-overlay" id="viewModal" role="dialog" aria-modal="true" aria-labelledby="viewTitle" onclick="if (event.target === this) closeModal('viewModal')">
@@ -1400,6 +1400,7 @@
 
                 const matchesQuery = item.title.toLowerCase().includes(query) || item.location.toLowerCase().includes(query) || item.seller.toLowerCase().includes(query);
                 const condition = document.getElementById('conditionFilter').value;
+                if (['Suspended', 'Rejected', 'Archived'].includes(item.status) && item.owner !== currentUser) return false;
                 return matchesCat && matchesType && matchesQuery && (condition === 'all' || item.condition === condition);
             });
 
@@ -1770,29 +1771,50 @@
 
         function openReport(id) { reportId = id; openModal('reportModal'); }
 
-        function handleReport(event) {
+        async function handleReport(event) {
             event.preventDefault();
-            reports.push({ id: reportId, reason: document.getElementById('reportReason').value, by: currentUser });
+            const item = listings.find(i => i.id === reportId);
+            if (!item) return;
+            const { error } = await db.from('reports').insert({ listing_id: item.dbId, reporter_id: userId,
+                reason: document.getElementById('reportReason').value, status: 'pending' });
+            if (error) return alert('Report not sent: ' + error.message);
             closeModal('reportModal');
             showToast('Report sent to the admin.');
         }
 
-        function renderAdmin() {
-            document.getElementById('reportList').innerHTML = reports.map((r, n) => {
-                const item = listings.find(i => i.id === r.id);
-                return `<div class="action-box"><p>${escapeHtml(item.title)} by ${escapeHtml(item.seller)}: ${r.reason}</p>
-                    <button class="btn btn-small" onclick="removeListing(${r.id}); renderAdmin()">Remove listing</button>
-                    <button class="btn btn-small" onclick="suspendSeller(${r.id})">Suspend seller</button>
-                    <button class="btn btn-secondary btn-small" onclick="reports.splice(${n}, 1); renderAdmin()">Dismiss</button></div>`;
+        async function renderAdmin() {
+            const list = document.getElementById('reportList');
+            const { data, error } = await db.from('reports').select('*').eq('status', 'pending').order('created_at', { ascending: false });
+            if (error) return list.innerHTML = `<p>Could not load reports: ${escapeHtml(error.message)}</p>`;
+            list.innerHTML = data.map(r => {
+                const item = listings.find(i => i.dbId === r.listing_id);
+                return `<div class="action-box"><p><strong>${escapeHtml(item ? item.title : 'Listing unavailable')}</strong>${item ? ' by ' + escapeHtml(item.seller) : ''}: ${escapeHtml(titleCase(r.reason))}</p>
+                    <button class="btn btn-small" onclick="removeReported('${r.id}')">Remove listing</button>
+                    <button class="btn btn-small" onclick="suspendSeller('${r.id}', '${r.listing_id}')">Suspend seller</button>
+                    <button class="btn btn-secondary btn-small" onclick="resolveReport('${r.id}', 'dismiss')">Dismiss</button></div>`;
             }).join('') || '<p>No reports.</p>';
         }
 
-        function suspendSeller(id) {
-            const item = listings.find(i => i.id === id);
-            if (accounts[item.owner]) accounts[item.owner].suspended = true;
-            listings.filter(i => i.seller === item.seller).forEach(i => removeListing(i.id));
+        async function resolveReport(id, decision) {
+            const { error } = await db.rpc('resolve_report', { p_report: id, p_decision: decision, p_listing_action: decision === 'action' ? 'suspend' : null });
+            if (error) return alert(error.message);
+            showToast('Report resolved.');
+            await loadListings();
             renderAdmin();
-            showToast('Seller suspended.');
+        }
+
+        function removeReported(id) {
+            if (confirm('Remove this listing from the feed?')) resolveReport(id, 'action');
+        }
+
+        async function suspendSeller(reportId, listingId) {
+            const item = listings.find(i => i.dbId === listingId);
+            if (!item) return alert('Listing unavailable.');
+            if (item.owner === currentUser) return alert('You cannot suspend yourself.');
+            if (!confirm(`Suspend ${item.seller} and remove this listing?`)) return;
+            const { error } = await db.rpc('admin_set_verification', { p_user: item.owner, p_status: 'suspended' });
+            if (error) return alert(error.message);
+            await resolveReport(reportId, 'action');
         }
 
         function addBubble(message) {
