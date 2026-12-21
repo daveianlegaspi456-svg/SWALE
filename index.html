@@ -1102,7 +1102,7 @@
         const titleCase = text => text.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
         async function loadListings() {
-            const { data, error } = await db.from('listings').select('*').order('created_at', { ascending: false });
+            const { data, error } = await db.from('listings').select('*, listing_images(id, storage_path, position)').order('created_at', { ascending: false });
             if (error) return showToast(error.message);
             listings = data.map((row, i) => {
                 const mine = row.seller_id === userId;
@@ -1112,7 +1112,38 @@
                     location: row.meetup_location, status: titleCase(row.status), owner: mine ? currentUser : row.seller_id, seller: mine ? currentUser.split('@')[0] : 'CSU user',
                     verified: true, date: new Date(row.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }), emoji: getCategoryEmoji(category) };
             });
+            const paths = data.flatMap(row => row.listing_images.map(p => p.storage_path));
+            if (paths.length) {
+                const { data: links, error: linkError } = await db.storage.from(BUCKET).createSignedUrls(paths, 3600);
+                if (linkError) showToast(linkError.message);
+                const urls = Object.fromEntries((links || []).map(l => [l.path, l.signedUrl]));
+                listings.forEach((item, i) => {
+                    const photos = data[i].listing_images.sort((a, b) => a.position - b.position);
+                    item.images = photos;
+                    item.photos = photos.map(p => urls[p.storage_path]).filter(Boolean);
+                    item.photo = item.photos[0];
+                });
+            }
             applyFilters();
+        }
+
+        const BUCKET = 'listing-images';
+
+        // New photos replace the old ones; old ones are removed only after all uploads succeed
+        async function savePhotos(listingId, files, old) {
+            const rows = [];
+            for (const [position, file] of files.entries()) {
+                const path = `${userId}/${listingId}/${crypto.randomUUID()}`;
+                const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+                if (error) { await db.storage.from(BUCKET).remove(rows.map(r => r.storage_path)); return error; }
+                rows.push({ listing_id: listingId, storage_path: path, position });
+            }
+            const { error } = await db.from('listing_images').insert(rows);
+            if (error) { await db.storage.from(BUCKET).remove(rows.map(r => r.storage_path)); return error; }
+            if (old.length) {
+                await db.from('listing_images').delete().in('id', old.map(p => p.id));
+                await db.storage.from(BUCKET).remove(old.map(p => p.storage_path));
+            }
         }
 
         let currentCategory = 'All';
@@ -1395,13 +1426,20 @@
             const row = { title: value('postTitle'), description: value('postDesc'), category: value('postCategory').toLowerCase(),
                 condition: value('postCondition').toLowerCase().replace(/ /g, '_'), price, trade_terms: price === null ? value('postPrice') : null,
                 transaction_type: type, meetup_location: value('postLocation') };
+            const files = [...document.getElementById('postPhoto').files];
+            if (files.length > 5 || files.some(f => !f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) return showToast('Choose up to 5 images, 5 MB each.');
             const item = listings.find(i => i.id === editingId);
+            const button = document.getElementById('postSubmit');
+            if (button.disabled) return;
+            button.disabled = true;
             const query = item ? db.from('listings').update(row).eq('id', item.dbId) : db.from('listings').insert({ ...row, seller_id: userId });
             const { data, error } = await query.select();
-            if (error || !data.length) return showToast(error ? error.message : 'You cannot change this listing.');
+            if (error || !data.length) { button.disabled = false; return showToast(error ? error.message : 'You cannot change this listing.'); }
+            const photoError = files.length ? await savePhotos(data[0].id, files, item?.images || []) : null;
+            button.disabled = false;
             closeModal('postModal');
             await loadListings();
-            showToast(item ? 'Changes saved.' : 'Listing published.');
+            showToast(photoError ? 'Listing saved, but photos failed: ' + photoError.message : item ? 'Changes saved.' : 'Listing published.');
         }
 
         async function setStatus(id, status) {
@@ -1413,8 +1451,10 @@
 
         async function deleteListing(id, button) {
             if (button.textContent !== 'Confirm delete') { button.textContent = 'Confirm delete'; return; }
+            const images = listings.find(i => i.id === id).images || [];
             const { data, error } = await db.from('listings').delete().eq('id', listings.find(i => i.id === id).dbId).select();
             if (error || !data.length) return showToast(error ? error.message : 'You cannot delete this listing.');
+            if (images.length) await db.storage.from(BUCKET).remove(images.map(p => p.storage_path));
             removeListing(id);
             showToast('Listing deleted.');
         }
