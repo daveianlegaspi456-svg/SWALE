@@ -844,6 +844,7 @@
                     <div class="nav-tabs" role="tablist">
                         <button class="nav-tab-btn active" role="tab" onclick="switchAppTab('feed', this)">Exchange Feed</button>
                         <button class="nav-tab-btn" role="tab" onclick="switchAppTab('history', this)">Activity & Log</button>
+                        <button class="nav-tab-btn" role="tab" onclick="switchAppTab('messages', this)">Messages</button>
                         <button class="nav-tab-btn" id="adminTabBtn" role="tab" onclick="switchAppTab('admin', this)">Admin</button>
                     </div>
 
@@ -935,10 +936,17 @@
                     <div id="reportList" class="ledger-feed"></div>
                 </div>
 
+                <div id="tabMessages" class="app-tab-content" style="display: none;">
+                    <div style="max-width: 1000px; margin: 0 auto;">
+                        <div class="content-header"><h1>Messages</h1></div>
+                        <div id="threadList" class="ledger-feed"></div>
+                    </div>
+                </div>
+
                 <!-- TAB 3: ACTIVITY & HISTORY -->
                 <div id="tabHistory" class="app-tab-content" style="display: none;">
                     <div style="max-width: 1000px; margin: 0 auto;">
-                        <div class="content-header"><h1>Offers and messages</h1></div>
+                        <div class="content-header"><h1>Offers</h1></div>
                         <div id="inbox" class="ledger-feed" style="margin-bottom:32px;"></div>
                         <div class="content-header">
                             <h1>Campus Transaction & Activity Log</h1>
@@ -1247,6 +1255,7 @@
             if (tabName === 'feed') document.getElementById('tabFeed').style.display = 'block';
             if (tabName === 'admin') { document.getElementById('tabAdmin').style.display = 'block'; renderAdmin(); }
             if (tabName === 'history') { document.getElementById('tabHistory').style.display = 'block'; renderHistory(); renderInbox(); loadDeals(); }
+            if (tabName === 'messages') { document.getElementById('tabMessages').style.display = 'block'; loadChats(); }
             btn.classList.add('active');
         }
 
@@ -1554,19 +1563,60 @@
         function openModal(id) { document.getElementById(id).classList.add('active'); }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
 
-        let chatBuyer = null;
+        let chatId = null, chatRows = [], convos = [], chatNames = {};
 
-        function openMessageModal(id, buyer) {
+        const otherId = c => c.participant_one === userId ? c.participant_two : c.participant_one;
+
+        async function loadChats() {
+            const [c, m] = await Promise.all([
+                db.from('conversations').select('*'),
+                db.from('messages').select('*').order('created_at')
+            ]);
+            if (c.error || m.error) return showToast('Could not load messages: ' + (c.error || m.error).message);
+            chatNames = await fetchNames(c.data.map(otherId));
+            convos = c.data;
+            chatRows = m.data;
+            renderThreads();
+            if (document.getElementById('messageModal').classList.contains('active')) renderChat();
+        }
+
+        function renderThreads() {
+            const latest = new Map();
+            chatRows.forEach(m => latest.set(m.conversation_id, m));
+            document.getElementById('threadList').innerHTML = [...latest.values()].reverse().map(m => {
+                const convo = convos.find(c => c.id === m.conversation_id);
+                const item = convo && listings.find(i => i.dbId === convo.listing_id);
+                if (!item) return '';
+                return `<div class="action-box"><p><strong>${escapeHtml(chatNames[otherId(convo)] || 'CSU user')}</strong> about ${escapeHtml(item.title)}</p>
+                    <p>${m.sender_id === userId ? 'You: ' : ''}${escapeHtml(m.content)}</p>
+                    <button class="btn btn-small" onclick="openMessageModal(${item.id}, '${convo.id}')">Open chat</button></div>`;
+            }).join('') || '<p>No messages yet.</p>';
+        }
+
+        function renderChat() {
+            document.getElementById('chatBox').innerHTML = '';
+            chatRows.filter(m => m.conversation_id === chatId).forEach(addBubble);
+        }
+
+        async function openMessageModal(id, conversationId) {
             currentSelectedItem = listings.find(i => i.id === id);
             if (!currentSelectedItem) return;
-            chatBuyer = buyer || currentUser;
-            document.getElementById('modalActionTitle').textContent = `Message ${chatBuyer === currentUser ? currentSelectedItem.seller : chatBuyer}`;
-            document.getElementById('messageItemSubtitle').textContent = `About: ${currentSelectedItem.title}`;
-            document.getElementById('chatBox').innerHTML = '';
+            chatId = conversationId || null;
             document.getElementById('msgText').value = '';
-            ((chats[id] || {})[chatBuyer] || []).forEach(addBubble);
+            renderChat();
             openModal('messageModal');
+            await loadChats();
+            if (!chatId) chatId = convos.find(c => c.listing_id === currentSelectedItem.dbId)?.id || null;
+            const convo = convos.find(c => c.id === chatId);
+            document.getElementById('modalActionTitle').textContent = `Message ${convo ? chatNames[otherId(convo)] || 'CSU user' : currentSelectedItem.seller}`;
+            document.getElementById('messageItemSubtitle').textContent = `About: ${currentSelectedItem.title}`;
+            renderChat();
         }
+
+        // Check for new messages every 5 seconds while chat or the Messages tab is open
+        setInterval(() => {
+            if (document.getElementById('messageModal').classList.contains('active') || document.getElementById('tabMessages').offsetParent) loadChats();
+        }, 5000);
 
         function openPost(id) {
             editingId = id || null;
@@ -1649,13 +1699,7 @@
                 <p><strong>${escapeHtml(o.title)}</strong>: ${o.mine ? 'You' : escapeHtml(o.other)} ${escapeHtml(o.mine ? describeOffer(o).replace('wants', 'want').replace('offers', 'offered') : describeOffer(o))}${o.mine ? ` (to ${escapeHtml(o.other)})` : ''}. <strong>${o.status}</strong></p>
                 ${actions}</div>`;
             });
-            const threads = [];
-            listings.forEach(item => Object.keys(chats[item.id] || {}).forEach(buyer => {
-                if (buyer !== currentUser && item.owner !== currentUser) return;
-                threads.push(`<div class="action-box"><p>Messages about ${escapeHtml(item.title)} (${escapeHtml(buyer)})</p>
-                    <button class="btn btn-small" onclick="openMessageModal(${item.id}, '${escapeHtml(buyer)}')">Open chat</button></div>`);
-            }));
-            document.getElementById('inbox').innerHTML = mine.concat(threads).join('') || '<p>No offers or messages yet.</p>';
+            document.getElementById('inbox').innerHTML = mine.join('') || '<p>No offers yet.</p>';
         }
 
         async function runDeal(name, args, success) {
@@ -1665,8 +1709,13 @@
             await loadListings();
         }
 
-        function answerOffer(id, accept) {
-            return runDeal('respond_to_proposal', { p_proposal: id, p_accept: accept }, accept ? 'Request accepted.' : 'Request declined.');
+        async function answerOffer(id, accept) {
+            const o = offers.find(x => x.id === id);
+            if (!accept) return runDeal('respond_to_proposal', { p_proposal: id, p_accept: false }, 'Request declined.');
+            const { error } = await db.rpc('respond_to_proposal', { p_proposal: id, p_accept: true });
+            if (error) return alert(error.message);
+            // Accepting also completes the listing, so nobody else can buy or swap it
+            return runDeal('complete_listing', { p_listing_id: o.listingId, p_buyer_id: o.proposerId }, 'Deal completed.');
         }
 
         function cancelOffer(id) {
@@ -1707,20 +1756,25 @@
 
         function addBubble(message) {
             const bubble = document.createElement('div');
-            bubble.className = 'chat-bubble ' + (message.from === currentUser ? 'user' : 'peer');
-            bubble.textContent = message.text;
+            bubble.className = 'chat-bubble ' + (message.sender_id === userId ? 'user' : 'peer');
+            bubble.textContent = message.content;
             document.getElementById('chatBox').appendChild(bubble);
         }
 
-        function handleMessageSubmit(event) {
+        async function handleMessageSubmit(event) {
             event.preventDefault();
             const input = document.getElementById('msgText');
-            const threads = chats[currentSelectedItem.id] = chats[currentSelectedItem.id] || {};
-            const message = { from: currentUser, text: input.value };
-            (threads[chatBuyer] = threads[chatBuyer] || []).push(message);
-            addBubble(message);
+            const body = input.value.trim();
+            if (!body) return;
+            if (!chatId) {
+                const { data, error } = await db.rpc('get_or_create_conversation', { p_listing_id: currentSelectedItem.dbId });
+                if (error) return alert('Message not sent: ' + error.message);
+                chatId = data;
+            }
+            const { error } = await db.from('messages').insert({ conversation_id: chatId, sender_id: userId, content: body });
+            if (error) return alert('Message not sent: ' + error.message);
             input.value = '';
-            showToast('Message sent.');
+            await loadChats();
         }
 
         function showToast(text) {
