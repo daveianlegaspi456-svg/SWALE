@@ -909,10 +909,10 @@
                     <input type="text" id="postTitle" class="form-control" placeholder="e.g., Calculus 9th Edition" required>
                 </div>
                 <div class="form-group"><label for="postDesc">Description</label><textarea id="postDesc" class="form-control" rows="2" required></textarea></div><div class="form-group"><span style="display:block;">Photos</span>
-                    <label class="upload-box"><input type="file" id="postPhoto" class="upload-input" accept="image/*" multiple>
+                    <label class="upload-box"><input type="file" id="postPhoto" class="upload-input" accept="image/jpeg,image/png,image/webp" multiple>
                         <span class="upload-icon" aria-hidden="true">📷</span>
                         <strong id="uploadText">Choose photos or drag them here</strong>
-                        <small>Up to 5 images, 5 MB each</small>
+                        <small>Up to 5 JPG, PNG or WebP images, 5 MB each</small>
                     </label>
                     <div id="uploadPreview"></div></div>
                 <div class="form-group">
@@ -1146,7 +1146,8 @@
         async function savePhotos(listingId, files, old) {
             const rows = [];
             for (const [position, file] of files.entries()) {
-                const path = `${userId}/${listingId}/${crypto.randomUUID()}`;
+                const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
+                const path = `${userId}/${crypto.randomUUID()}.${ext}`;
                 const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type });
                 if (error) { await db.storage.from(BUCKET).remove(rows.map(r => r.storage_path)); return error; }
                 rows.push({ listing_id: listingId, storage_path: path, position });
@@ -1456,7 +1457,7 @@
                 condition: value('postCondition').toLowerCase().replace(/ /g, '_'), price, trade_terms: price === null ? value('postPrice') : null,
                 transaction_type: type, meetup_location: value('postLocation') };
             const files = [...document.getElementById('postPhoto').files];
-            if (files.length > 5 || files.some(f => !f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) return showToast('Choose up to 5 images, 5 MB each.');
+            if (files.length > 5 || files.some(f => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024)) return showToast('Choose up to 5 JPG, PNG or WebP images, 5 MB each.');
             const item = listings.find(i => i.id === editingId);
             const button = document.getElementById('postSubmit');
             if (button.disabled) return;
