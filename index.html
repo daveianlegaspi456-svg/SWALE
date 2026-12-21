@@ -739,6 +739,35 @@
         .upload-icon { font-size:30px; }
         #uploadPreview { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
         #uploadPreview img { width:64px; height:64px; object-fit:cover; border-radius:8px; }
+    
+        .slider { width:100%; padding:16px; box-sizing:border-box; text-align:center; }
+        .slide-frame { position:relative; overflow:hidden; border-radius:18px; background:#0f110f; box-shadow:0 22px 45px rgba(0,0,0,.6), 0 4px 12px rgba(0,0,0,.4); animation:floaty 5s ease-in-out infinite; }
+        .slide-frame img#mainPhoto { display:block; width:100%; height:340px; object-fit:contain; }
+        .slide-arrow { position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border:0; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:24px; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.5); transition:background .2s, transform .2s; }
+        .slide-arrow:hover { background:#ea580c; transform:translateY(-50%) scale(1.12); }
+        .slide-arrow.prev { left:10px; }
+        .slide-arrow.next { right:10px; }
+        .slide-dots { display:inline-flex; gap:8px; margin-top:18px; padding:8px 12px; border-radius:999px; background:rgba(0,0,0,.45); box-shadow:0 8px 20px rgba(0,0,0,.45); }
+        .slide-dot { width:8px; height:8px; padding:0; border:0; border-radius:999px; background:rgba(255,255,255,.35); cursor:pointer; transition:width .3s, background .3s; }
+        .slide-dot.active { width:24px; background:#ea580c; }
+        @keyframes floaty { 50% { transform:translateY(-6px); } }
+        @media (prefers-reduced-motion: reduce) { .slide-frame { animation:none; } }
+    
+        /* Polish */
+        .ledger-row { border-radius:14px; transition:transform .22s, box-shadow .22s, border-color .22s; }
+        .ledger-row:hover { transform:translateY(-3px); box-shadow:0 14px 30px rgba(0,0,0,.45); border-color:rgba(234,88,12,.6); }
+        .item-thumb { width:112px; height:112px; object-fit:cover; border-radius:12px; }
+        .btn, .filter-btn, .form-control, .sort-select { border-radius:8px; transition:background .2s, border-color .2s, box-shadow .2s, transform .15s, filter .2s; }
+        .btn:hover { filter:brightness(1.1); }
+        .btn:active { transform:scale(.97); }
+        .btn:disabled { opacity:.55; cursor:wait; }
+        .form-control:focus, .sort-select:focus { outline:none; border-color:#ea580c; box-shadow:0 0 0 3px rgba(234,88,12,.25); }
+        .btn:focus-visible, .filter-btn:focus-visible { outline:2px solid #ea580c; outline-offset:2px; }
+        .modal-overlay.active { backdrop-filter:blur(6px); }
+        .modal-overlay.active > * { animation:popIn .25s ease-out; border-radius:16px; box-shadow:0 30px 60px rgba(0,0,0,.6); }
+        @keyframes popIn { from { opacity:0; transform:translateY(14px) scale(.97); } }
+        @media (max-width:600px) { .item-thumb { width:80px; height:80px; } .slide-frame img#mainPhoto { height:260px; } }
+        @media (prefers-reduced-motion: reduce) { .ledger-row, .btn { transition:none; } .modal-overlay.active > * { animation:none; } }
     </style>
 </head>
 <body>
@@ -1388,9 +1417,19 @@
         let slides = [], slideIndex = 0;
 
         function showSlide(step) {
-            slideIndex = (slideIndex + step + slides.length) % slides.length;
-            document.getElementById('mainPhoto').src = slides[slideIndex];
-            document.getElementById('slideCount').textContent = `${slideIndex + 1} / ${slides.length}`;
+            goToSlide((slideIndex + step + slides.length) % slides.length, step);
+        }
+
+        function goToSlide(index, direction = index - slideIndex) {
+            if (index === slideIndex) return;
+            slideIndex = index;
+            const img = document.getElementById('mainPhoto');
+            img.src = slides[index];
+            const from = direction > 0 ? 60 : -60;
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                img.animate([{ opacity: 0, transform: `translateX(${from}px) scale(.96)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
+            }
+            document.querySelectorAll('.slide-dot').forEach((dot, n) => dot.classList.toggle('active', n === index));
         }
 
         function openView(id) {
@@ -1398,13 +1437,14 @@
             document.getElementById('viewTitle').textContent = item.title;
             slides = item.photos || [];
             slideIndex = 0;
-            const arrow = 'position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:24px;cursor:pointer;';
             document.getElementById('viewPhoto').innerHTML = slides.length
-                ? `<div style="position:relative;width:100%;text-align:center;">
-                    <img id="mainPhoto" src="${slides[0]}" alt="${escapeHtml(item.title)}" style="width:100%;height:360px;object-fit:contain;">
-                    ${slides.length > 1 ? `<button type="button" aria-label="Previous photo" style="${arrow}left:8px;" onclick="showSlide(-1)">‹</button>
-                    <button type="button" aria-label="Next photo" style="${arrow}right:8px;" onclick="showSlide(1)">›</button>
-                    <div id="slideCount">1 / ${slides.length}</div>` : ''}
+                ? `<div class="slider">
+                    <div class="slide-frame">
+                      <img id="mainPhoto" src="${slides[0]}" alt="${escapeHtml(item.title)}">
+                      ${slides.length > 1 ? `<button type="button" class="slide-arrow prev" aria-label="Previous photo" onclick="showSlide(-1)">‹</button>
+                      <button type="button" class="slide-arrow next" aria-label="Next photo" onclick="showSlide(1)">›</button>` : ''}
+                    </div>
+                    ${slides.length > 1 ? `<div class="slide-dots">${slides.map((src, n) => `<button type="button" class="slide-dot${n ? '' : ' active'}" aria-label="Photo ${n + 1}" onclick="goToSlide(${n})"></button>`).join('')}</div>` : ''}
                   </div>`
                 : `<div><span>${item.emoji}</span>No photo uploaded</div>`;
             document.getElementById('viewPrice').textContent = `${item.price} (${item.type_label})`;
@@ -1616,6 +1656,15 @@
         photoInput.addEventListener('change', showPreviews);
         // reset fires before the fields are cleared, so wait one tick
         document.getElementById('postForm').addEventListener('reset', () => setTimeout(showPreviews, 0));
+    
+        // Swipe between photos on phones
+        let touchX = null;
+        const viewPhoto = document.getElementById('viewPhoto');
+        viewPhoto.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+        viewPhoto.addEventListener('touchend', e => {
+            const moved = e.changedTouches[0].clientX - touchX;
+            if (slides.length > 1 && Math.abs(moved) > 50) showSlide(moved < 0 ? 1 : -1);
+        });
     </script>
 </body>
 </html>
