@@ -885,6 +885,20 @@
         .profile-body .offer-details { text-align: left; margin-top: var(--space-3); }
         .btn-small { min-width: 84px; }
         .status-removed, .status-suspended, .status-rejected, .status-archived { background-color: rgba(185, 28, 28, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    
+        .controls-row .refresh-btn { width:auto; flex:0 0 auto; }
+        .refresh-btn { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+        .refresh-btn .refresh-icon { display:inline-block; font-size:16px; line-height:1; }
+        .refresh-btn.spinning .refresh-icon { animation:spin .8s linear infinite; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+        @media (max-width: 700px) {
+            .nav-tabs { overflow-x:auto; flex-wrap:nowrap; scroll-snap-type:x proximity; scrollbar-width:none; -webkit-overflow-scrolling:touch; box-sizing:border-box; }
+            .nav-tabs::-webkit-scrollbar { display:none; }
+            .nav-tab-btn { flex:0 0 auto; scroll-snap-align:start; padding:8px 14px; }
+            .controls-row .refresh-btn { justify-content:center; width:100%; flex:1 1 100%; }
+            footer .container, footer .footer-inner { flex-direction:column; align-items:flex-start; gap:6px; text-align:left; }
+        }
+        @media (prefers-reduced-motion: reduce) { .refresh-btn.spinning .refresh-icon { animation:none; } }
     </style>
 </head>
 <body>
@@ -1003,6 +1017,7 @@
                                         <option value="newest">Sort: Newest</option>
                                         <option value="title">Sort: Title (A-Z)</option>
                                     </select>
+                                    <button type="button" class="btn btn-secondary refresh-btn" id="refreshBtn" onclick="refreshFeed()" title="Reload listings"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh</button>
                                 </div>
                             </div>
 
@@ -1293,6 +1308,15 @@
         const TYPES = { cash: ['cash', 'Cash Only'], swap: ['swap', 'Swap / Trade'], cash_or_swap: ['cash+swap', 'Cash or Trade'] };
         const titleCase = text => text.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
+        async function refreshFeed() {
+            const button = document.getElementById('refreshBtn');
+            if (button.disabled) return;
+            button.disabled = true;
+            button.classList.add('spinning');
+            try { await loadListings(); showToast('Listings refreshed.'); }
+            finally { button.disabled = false; button.classList.remove('spinning'); }
+        }
+
         async function loadListings() {
             const { data, error } = await db.from('listings').select('*, listing_images(id, storage_path, position)').order('created_at', { ascending: false });
             if (error) return showToast(error.message);
@@ -1479,7 +1503,8 @@
         }
 
         // Completed items leave the public feed; only the buyer still sees them there (the seller keeps them in Activity & Log)
-        const onFeed = item => item.status !== 'Completed' || (item.owner !== currentUser && dealHistory.some(t => t.listingId === item.dbId));
+        // Sold items stay visible to the seller and to the buyer, and are hidden from everyone else
+        const onFeed = item => item.status !== 'Completed' || item.owner === currentUser || dealHistory.some(t => t.listingId === item.dbId);
 
         function applyFilters() {
             const query = document.getElementById('searchInput').value.toLowerCase();
