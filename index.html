@@ -2013,8 +2013,13 @@
             renderAdmin();
         }
 
-        function removeReported(id) {
-            if (confirm('Remove this listing from the feed?')) resolveReport(id, 'action');
+        async function removeReported(id) {
+            if (!confirm('Delete this listing permanently? Its chats and offers are deleted too.')) return;
+            const { error } = await db.rpc('admin_delete_listing', { p_report: id });
+            if (error) return alert(error.message);
+            showToast('Listing deleted.');
+            await loadListings();
+            renderAdmin();
         }
 
         async function suspendSeller(reportId, listingId) {
