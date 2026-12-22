@@ -20,6 +20,7 @@
         }
 
         function showAuthError(text) {
+            document.documentElement.classList.remove('restoring');
             const box = document.getElementById('authAlert');
             box.textContent = text;
             box.style.display = 'block';
@@ -30,7 +31,7 @@
             if (error) return showAuthError(error.message);
             document.getElementById('loginBtn').style.display = profile ? '' : 'none';
             document.getElementById('profileForm').style.display = profile ? 'none' : 'block';
-            if (!profile) { userId = user.id; return; }
+            if (!profile) { userId = user.id; document.documentElement.classList.remove('restoring'); return; }
             if (profile.verification_status === 'suspended') return showAuthError('This account is suspended.');
             userId = user.id;
             currentUser = user.email.toLowerCase();
@@ -40,6 +41,7 @@
             document.getElementById('adminTabBtn').style.display = profile.role === 'student' ? 'none' : '';
             document.getElementById('authScreen').classList.remove('active');
             document.getElementById('appScreen').classList.add('active');
+            document.documentElement.classList.remove('restoring');
             // Reopen the tab named in the address (#messages, #profile, ...) after a refresh
             let tab = location.hash.slice(1);
             if (!['feed', 'history', 'messages', 'profile', 'admin'].includes(tab) || (tab === 'admin' && profile.role === 'student')) tab = 'feed';
@@ -775,17 +777,10 @@
             await loadListings();
         }
 
-        async function answerOffer(id, accept) {
-            const o = offers.find(x => x.id === id);
-            if (!accept) return runDeal('respond_to_proposal', { p_proposal: id, p_accept: false }, 'Request declined.');
-            const { error } = await db.rpc('respond_to_proposal', { p_proposal: id, p_accept: true });
-            if (error) return alert(error.message);
-            // Accepting also completes the listing, so nobody else can buy or swap it
-            return runDeal('complete_listing', { p_listing_id: o.listingId, p_buyer_id: o.proposerId }, 'Deal completed.');
-        }
-
-        function cancelOffer(id) {
-            return runDeal('cancel_proposal', { p_proposal: id }, 'Request cancelled.');
+        function answerOffer(id, accept) {
+            // Accepting sets the listing to Pending; the owner marks it completed after the exchange
+            return runDeal('respond_to_proposal', { p_proposal: id, p_accept: accept },
+                accept ? 'Offer accepted. Mark it completed after the exchange.' : 'Request declined.');
         }
 
         function completeDeal(id) {
@@ -885,6 +880,7 @@
     
         db.auth.onAuthStateChange((event, session) => {
             // setTimeout avoids calling Supabase from inside its own callback
+            if (!session) document.documentElement.classList.remove('restoring');
             if (session && !currentUser) setTimeout(() => { if (!currentUser) enterApp(session.user); }, 0);
         });
     
