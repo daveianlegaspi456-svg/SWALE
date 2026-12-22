@@ -1303,35 +1303,50 @@
                     location: row.meetup_location, status: titleCase(row.status), owner: mine ? currentUser : row.seller_id, seller: mine ? currentUser.split('@')[0] : 'CSU user',
                     verified: true, date: new Date(row.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }), emoji: getCategoryEmoji(category) };
             });
-            const { data: marks, error: markError } = await db.from('bookmarks').select('listing_id').eq('user_id', userId);
-            if (markError) showToast('Could not load watchlist: ' + markError.message);
-            const saved = new Set((marks || []).map(m => m.listing_id));
-            watchlistIds = new Set(listings.filter(i => saved.has(i.dbId)).map(i => i.id));
             const paths = data.flatMap(row => row.listing_images.map(p => p.storage_path));
-            if (paths.length) {
-                const { data: links, error: linkError } = await db.storage.from(BUCKET).createSignedUrls(paths, 3600);
-                if (linkError) showToast(linkError.message);
-                const urls = Object.fromEntries((links || []).map(l => [l.path, l.signedUrl]));
-                listings.forEach((item, i) => {
-                    const photos = data[i].listing_images.sort((a, b) => a.position - b.position);
-                    item.images = photos;
-                    item.photos = photos.map(p => urls[p.storage_path]).filter(Boolean);
-                    item.photo = item.photos[0];
-                });
-            }
-            const sellers = await fetchNames(data.map(row => row.seller_id));
-            listings.forEach((item, i) => { if (item.owner !== currentUser) item.seller = sellers[data[i].seller_id] || item.seller; });
+            const [marksResult, linksResult, sellers] = await Promise.all([
+                db.from('bookmarks').select('listing_id').eq('user_id', userId),
+                paths.length ? db.storage.from(BUCKET).createSignedUrls(paths, 3600) : { data: [] },
+                fetchNames(data.map(row => row.seller_id))
+            ]);
+            if (marksResult.error) showToast('Could not load watchlist: ' + marksResult.error.message);
+            if (linksResult.error) showToast(linksResult.error.message);
+            const saved = new Set((marksResult.data || []).map(m => m.listing_id));
+            watchlistIds = new Set(listings.filter(i => saved.has(i.dbId)).map(i => i.id));
+            const urls = Object.fromEntries((linksResult.data || []).map(l => [l.path, l.signedUrl]));
+            listings.forEach((item, i) => {
+                const photos = data[i].listing_images.sort((a, b) => a.position - b.position);
+                item.images = photos;
+                item.photos = photos.map(p => urls[p.storage_path]).filter(Boolean);
+                item.photo = item.photos[0];
+                if (item.owner !== currentUser) item.seller = sellers[data[i].seller_id] || item.seller;
+            });
             applyFilters();
-            await loadDeals();
+            loadDeals();
         }
 
         const BUCKET = 'listing-images';
 
+        // Phone photos are several MB; scale them to 1280px so the feed loads fast
+        async function shrinkPhoto(file) {
+            try {
+                const image = await createImageBitmap(file);
+                const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(image.width * scale);
+                canvas.height = Math.round(image.height * scale);
+                canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+                const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.82));
+                return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
+            } catch (e) { return file; }
+        }
+
         // New photos replace the old ones; old ones are removed only after all uploads succeed
         async function savePhotos(listingId, files, old) {
             const rows = [];
-            for (const [position, file] of files.entries()) {
-                const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
+            for (const [position, original] of files.entries()) {
+                const file = await shrinkPhoto(original);
+                const ext = 'jpg';
                 const path = `${userId}/${crypto.randomUUID()}.${ext}`;
                 const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type });
                 if (error) { await db.storage.from(BUCKET).remove(rows.map(r => r.storage_path)); return error; }
@@ -1396,7 +1411,7 @@
 
                 return `
                     <div class="ledger-row" style="cursor:pointer" onclick="if (!event.target.closest('button, select')) openView(${item.id})">
-                        ${item.photo ? `<img class="item-thumb" src="${item.photo}" alt="">` : `<div class="item-thumb">${emoji}</div>`}
+                        ${item.photo ? `<img class="item-thumb" src="${item.photo}" alt="" loading="lazy" decoding="async">` : `<div class="item-thumb">${emoji}</div>`}
                         <div class="item-main">
                             <div class="item-meta-top">
                                 <span class="item-category-tag">${escapeHtml(catName(item.category))}</span>
