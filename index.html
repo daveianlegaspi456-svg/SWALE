@@ -884,6 +884,7 @@
         .profile-body > p { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: var(--space-2); }
         .profile-body .offer-details { text-align: left; margin-top: var(--space-3); }
         .btn-small { min-width: 84px; }
+        .status-removed, .status-suspended, .status-rejected, .status-archived { background-color: rgba(185, 28, 28, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
     </style>
 </head>
 <body>
@@ -1407,6 +1408,7 @@
                 let statusClass = 'status-available';
                 if (item.status === 'Pending') statusClass = 'status-pending';
                 if (item.status === 'Completed') statusClass = 'status-completed';
+                if (['Suspended', 'Rejected', 'Archived'].includes(item.status)) statusClass = 'status-removed';
                 const emoji = item.emoji || getCategoryEmoji(item.category);
 
                 return `
@@ -1433,8 +1435,8 @@
                         <div class="item-actions">
                             <button class="bookmark-btn ${isSaved ? 'saved' : ''}" onclick="toggleBookmark(${item.id})">${isSaved ? '♥' : '♡'}</button>
                             ${item.owner === currentUser ? `
-                                <select class="sort-select" aria-label="Status" onchange="setStatus(${item.id}, this.value)">${['Available', 'Pending', 'Completed'].map(v => `<option ${v === item.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
-                                ${item.status === 'Completed' ? '' : `<button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
+                                ${['Available', 'Pending', 'Completed'].includes(item.status) ? `<select class="sort-select" aria-label="Status" onchange="setStatus(${item.id}, this.value)">${['Available', 'Pending', 'Completed'].map(v => `<option ${v === item.status ? 'selected' : ''}>${v}</option>`).join('')}</select>` : `<span class="item-status status-removed">${item.status}</span>`}
+                                ${['Completed', 'Suspended', 'Rejected'].includes(item.status) ? '' : `<button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
                                 <button class="btn btn-secondary btn-small" onclick="deleteListing(${item.id}, this)">Delete</button>`}
                             ` : `
                                 ${item.status !== 'Available' ? '' : `${item.type.includes('cash') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>` : ''}
