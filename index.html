@@ -1512,7 +1512,8 @@
 
         // Completed items leave the public feed; only the buyer still sees them there (the seller keeps them in Activity & Log)
         // Sold items stay visible to the seller and to the buyer, and are hidden from everyone else
-        const onFeed = item => item.status !== 'Completed' || item.owner === currentUser || dealHistory.some(t => t.listingId === item.dbId);
+        // Sold items stay visible to the seller, the buyer and admins only (the database enforces the same rule)
+        const onFeed = item => item.status !== 'Completed' || item.owner === currentUser || accounts[currentUser]?.role === 'admin' || dealHistory.some(t => t.listingId === item.dbId);
 
         function applyFilters() {
             const query = document.getElementById('searchInput').value.toLowerCase();
