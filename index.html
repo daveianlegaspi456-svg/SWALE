@@ -883,6 +883,7 @@
         .profile-body h1 { font-family: var(--font-serif); font-size: 28px; font-weight: 500; }
         .profile-body > p { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: var(--space-2); }
         .profile-body .offer-details { text-align: left; margin-top: var(--space-3); }
+        .btn-small { min-width: 84px; }
     </style>
 </head>
 <body>
@@ -946,7 +947,7 @@
                             <div class="sidebar-section">
                                 <h2>Contribute</h2>
                                 <div class="action-box">
-                                    <p>List an extra textbook, uniform, or calculator for fellow CSU students.</p>
+                                    <p>List an extra textbook, clothing item, or calculator for fellow CSU students.</p>
                                     <button class="btn" onclick="openPost()">Post new listing</button>
                                 </div>
                             </div>
@@ -967,7 +968,7 @@
                                         <span class="filter-count" id="count-textbooks">0</span>
                                     </button>
                                     <button class="filter-btn" onclick="filterCategory('Uniforms', this)">
-                                        <span>CSU Uniforms</span>
+                                        <span>Clothing</span>
                                         <span class="filter-count" id="count-uniforms">0</span>
                                     </button>
                                     <button class="filter-btn" onclick="filterCategory('Technology', this)">
@@ -1099,7 +1100,7 @@
                     <label for="postCategory">Category</label>
                     <select id="postCategory" class="form-control" required>
                         <option value="Textbooks">Textbooks & Notes</option>
-                        <option value="Uniforms">CSU Uniforms</option>
+                        <option value="Uniforms">Clothing</option>
                         <option value="Technology">Technology</option>
                         <option value="Dorm">Dormitory Gear</option>
                         <option value="Supplies">Lab & Draft Supplies</option>
@@ -1121,9 +1122,9 @@
                 <div class="form-group">
                     <label for="postType">Transaction Type</label>
                     <select id="postType" class="form-control" required>
+                        <option value="cash+swap">Cash or Trade</option>
                         <option value="cash">Cash Only</option>
                         <option value="swap">Swap / Trade</option>
-                        <option value="cash+swap">Cash or Trade</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -1148,7 +1149,7 @@
                 <div id="itemFields"><div class="field-pair">
                 <div class="form-group">
                     <label for="offerCategory">Category</label>
-                    <select id="offerCategory" class="form-control" onchange="hideSuggestion()"><option value="textbooks">Textbooks</option><option value="uniforms">Uniforms</option><option value="technology">Technology</option><option value="dorm">Dorm</option><option value="supplies">Supplies</option></select>
+                    <select id="offerCategory" class="form-control" onchange="hideSuggestion()"><option value="textbooks">Textbooks</option><option value="uniforms">Clothing</option><option value="technology">Technology</option><option value="dorm">Dorm</option><option value="supplies">Supplies</option></select>
                 </div>
                 
                 <div class="form-group">
@@ -1398,7 +1399,7 @@
                         ${item.photo ? `<img class="item-thumb" src="${item.photo}" alt="">` : `<div class="item-thumb">${emoji}</div>`}
                         <div class="item-main">
                             <div class="item-meta-top">
-                                <span class="item-category-tag">${escapeHtml(item.category)}</span>
+                                <span class="item-category-tag">${escapeHtml(catName(item.category))}</span>
                                 <span class="item-condition">${escapeHtml(item.condition || 'Good')}</span>
                                 <span class="item-status ${statusClass}">${escapeHtml(item.status || 'Available')}</span>
                             </div>
@@ -1421,8 +1422,8 @@
                                 <button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
                                 <button class="btn btn-secondary btn-small" onclick="deleteListing(${item.id}, this)">Delete</button>
                             ` : `
-                                ${item.status !== 'Available' ? '' : `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>
-                                <button class="btn btn-small" onclick="openDeal(${item.id}, 'swap')">Swap</button>`}
+                                ${item.status !== 'Available' ? '' : `${item.type.includes('cash') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>` : ''}
+                                ${item.type.includes('swap') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'swap')">Swap</button>` : ''}`}
                                 <button class="btn btn-secondary btn-small" onclick="openMessageModal(${item.id})">Message</button>
                                 <button class="btn btn-secondary btn-small" onclick="openReport(${item.id})">Report</button>
                             `}
@@ -1509,6 +1510,7 @@
         }
 
         // Suggested top-up: difference between the two items' reference values (category and condition)
+        const catName = c => c.toLowerCase() === 'uniforms' ? 'Clothing' : titleCase(c);
         const CATEGORIES = ['textbooks', 'uniforms', 'technology', 'dorm', 'supplies'];
         const CONDITIONS = ['brand_new', 'like_new', 'good', 'fair'];
 
@@ -1541,7 +1543,7 @@
             const box = document.getElementById('priceTable');
             if (error) return box.innerHTML = `<p>Could not load prices: ${escapeHtml(error.message)}</p>`;
             box.innerHTML = `<table class="history-table"><thead><tr><th>Category</th>${CONDITIONS.map(c => `<th>${titleCase(c)}</th>`).join('')}</tr></thead><tbody>${CATEGORIES.map(cat =>
-                `<tr><td>${titleCase(cat)}</td>${CONDITIONS.map(con => `<td><input type="number" min="0" class="form-control" style="min-width:80px" aria-label="${titleCase(cat)} ${titleCase(con)}"
+                `<tr><td>${catName(cat)}</td>${CONDITIONS.map(con => `<td><input type="number" min="0" class="form-control" style="min-width:80px" aria-label="${catName(cat)} ${titleCase(con)}"
                     value="${Number(data.find(r => r.category === cat && r.condition === con)?.value ?? 0)}" onchange="savePrice('${cat}', '${con}', this.value)"></td>`).join('')}</tr>`).join('')}</tbody></table>`;
         }
 
@@ -1636,7 +1638,7 @@
             tbody.innerHTML = historyItems.map(item => `
                 <tr>
                     <td data-label="Item"><strong>${escapeHtml(item.title)}</strong></td>
-                    <td data-label="Category" style="font-family: var(--font-mono); font-size: 11px; color: var(--accent);">${escapeHtml(item.category)}</td>
+                    <td data-label="Category" style="font-family: var(--font-mono); font-size: 11px; color: var(--accent);">${escapeHtml(catName(item.category))}</td>
                     <td data-label="With">${escapeHtml(item.seller)}</td>
                     <td data-label="Terms" style="font-family: var(--font-mono);">${escapeHtml(item.price)}</td>
                     <td data-label="Status"><span class="item-status status-completed">Completed</span></td>
