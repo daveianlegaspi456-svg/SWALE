@@ -1387,13 +1387,13 @@
             const feed = document.getElementById('ledgerFeed');
             const emptyState = document.getElementById('emptyState');
 
-            document.getElementById('count-all').textContent = listings.length;
+            document.getElementById('count-all').textContent = listings.filter(onFeed).length;
             document.getElementById('count-watchlist').textContent = watchlistIds.size;
-            document.getElementById('count-textbooks').textContent = listings.filter(i => i.category === 'Textbooks').length;
-            document.getElementById('count-uniforms').textContent = listings.filter(i => i.category === 'Uniforms').length;
-            document.getElementById('count-technology').textContent = listings.filter(i => i.category === 'Technology').length;
-            document.getElementById('count-dorm').textContent = listings.filter(i => i.category === 'Dorm').length;
-            document.getElementById('count-supplies').textContent = listings.filter(i => i.category === 'Supplies').length;
+            document.getElementById('count-textbooks').textContent = listings.filter(onFeed).filter(i => i.category === 'Textbooks').length;
+            document.getElementById('count-uniforms').textContent = listings.filter(onFeed).filter(i => i.category === 'Uniforms').length;
+            document.getElementById('count-technology').textContent = listings.filter(onFeed).filter(i => i.category === 'Technology').length;
+            document.getElementById('count-dorm').textContent = listings.filter(onFeed).filter(i => i.category === 'Dorm').length;
+            document.getElementById('count-supplies').textContent = listings.filter(onFeed).filter(i => i.category === 'Supplies').length;
 
             if (items.length === 0) {
                 feed.innerHTML = '';
@@ -1434,8 +1434,8 @@
                             <button class="bookmark-btn ${isSaved ? 'saved' : ''}" onclick="toggleBookmark(${item.id})">${isSaved ? '♥' : '♡'}</button>
                             ${item.owner === currentUser ? `
                                 <select class="sort-select" aria-label="Status" onchange="setStatus(${item.id}, this.value)">${['Available', 'Pending', 'Completed'].map(v => `<option ${v === item.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
-                                <button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
-                                <button class="btn btn-secondary btn-small" onclick="deleteListing(${item.id}, this)">Delete</button>
+                                ${item.status === 'Completed' ? '' : `<button class="btn btn-small" onclick="openPost(${item.id})">Edit</button>
+                                <button class="btn btn-secondary btn-small" onclick="deleteListing(${item.id}, this)">Delete</button>`}
                             ` : `
                                 ${item.status !== 'Available' ? '' : `${item.type.includes('cash') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'buy')">Buy</button>` : ''}
                                 ${item.type.includes('swap') ? `<button class="btn btn-small" onclick="openDeal(${item.id}, 'swap')">Swap</button>` : ''}`}
@@ -1476,12 +1476,16 @@
             showToast(removing ? 'Removed from watchlist.' : 'Added to watchlist.');
         }
 
+        // Completed items leave the public feed; only the buyer still sees them there (the seller keeps them in Activity & Log)
+        const onFeed = item => item.status !== 'Completed' || (item.owner !== currentUser && dealHistory.some(t => t.listingId === item.dbId));
+
         function applyFilters() {
             const query = document.getElementById('searchInput').value.toLowerCase();
             const typeVal = document.getElementById('typeFilter').value;
             const sortVal = document.getElementById('sortSelect').value;
 
             let filtered = listings.filter(item => {
+                if (!onFeed(item)) return false;
                 let matchesCat = true;
                 if (currentCategory === 'Watchlist') matchesCat = watchlistIds.has(item.id);
                 else if (currentCategory !== 'All') matchesCat = item.category === currentCategory;
@@ -1632,6 +1636,7 @@
                 seller: names[t.buyer_id === userId ? t.seller_id : t.buyer_id] || 'CSU user', price: t.agreed_price === null ? (t.agreed_terms || 'Swap') : '₱' + t.agreed_price }));
             renderInbox();
             renderHistory();
+            applyFilters();
         }
 
         async function fetchNames(ids) {
