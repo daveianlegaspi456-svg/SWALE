@@ -1902,7 +1902,7 @@
             let actions = '';
             if (o.status === 'Pending') actions = o.mine ? button('Cancel request', `cancelOffer('${o.id}')`, true)
                 : button('Accept', `answerOffer('${o.id}', true)`) + button('Decline', `answerOffer('${o.id}', false)`, true);
-            else if (o.status === 'Accepted' && !o.mine && o.item && o.item.status !== 'Completed') actions = button('Mark as completed', `completeDeal('${o.id}')`);
+            else if (o.status === 'Accepted' && !o.mine && o.item && ['Available', 'Pending'].includes(o.item.status)) actions = button('Mark as completed', `completeDeal('${o.id}')`);
             const amount = Math.abs(o.top);
             const cash = buying ? `₱${o.top}` : !o.top ? 'No cash' : (o.top > 0) === o.mine ? `You add ₱${amount}` : `${o.top > 0 ? 'Buyer' : 'Owner'} adds ₱${amount}`;
             const item = buying ? 'Purchase with cash' : escapeHtml(o.offer);
@@ -1918,7 +1918,7 @@
 
         function renderInbox() {
             const groups = [
-                ['Needs your response', o => !o.mine && (o.status === 'Pending' || (o.status === 'Accepted' && o.item && o.item.status !== 'Completed'))],
+                ['Needs your response', o => !o.mine && (o.status === 'Pending' || (o.status === 'Accepted' && o.item && ['Available', 'Pending'].includes(o.item.status)))],
                 ['Waiting for the owner', o => o.mine && o.status === 'Pending'],
                 ['Past offers', () => true]
             ];
