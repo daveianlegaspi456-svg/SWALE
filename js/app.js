@@ -40,9 +40,13 @@
             document.getElementById('adminTabBtn').style.display = profile.role === 'student' ? 'none' : '';
             document.getElementById('authScreen').classList.remove('active');
             document.getElementById('appScreen').classList.add('active');
-            switchAppTab('feed', document.querySelector('.nav-tab-btn'));
+            // Reopen the tab named in the address (#messages, #profile, ...) after a refresh
+            let tab = location.hash.slice(1);
+            if (!['feed', 'history', 'messages', 'profile', 'admin'].includes(tab) || (tab === 'admin' && profile.role === 'student')) tab = 'feed';
+            switchAppTab(tab, document.querySelector(`[onclick^="switchAppTab('${tab}'"]`));
             loadProfile();
             await loadListings();
+            if (tab === 'admin') renderAdmin(); // report titles need the listings loaded
         }
 
         async function saveProfile(event) {
@@ -152,6 +156,7 @@
         let currentCategory = 'All';
 
         function switchAppTab(tabName, btn) {
+            history.replaceState(null, '', '#' + tabName);
             document.querySelectorAll('.app-tab-content').forEach(el => el.style.display = 'none');
             document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
 
