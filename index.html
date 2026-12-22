@@ -899,6 +899,10 @@
             footer .container, footer .footer-inner { flex-direction:column; align-items:flex-start; gap:6px; text-align:left; }
         }
         @media (prefers-reduced-motion: reduce) { .refresh-btn.spinning .refresh-icon { animation:none; } }
+    
+        .nav-tabs.more-right { -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent); }
+        .nav-tabs.more-left { -webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent); mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent); }
+        .nav-tabs.more-left.more-right { -webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent); mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent); }
     </style>
 </head>
 <body>
@@ -1248,7 +1252,7 @@
         const chats = {};
         let offers = [];
         let reports = [];
-        let editingId = null, reportId = null;
+        let editingId = null, reportId = null, editingDbId = null, reportDbId = null;
 
         const db = supabase.createClient('https://hzhwzpwfsgrfkoihdkhe.supabase.co', 'sb_publishable_jq3ckwOLH1Z7wkX-_lCoBA_ozCAWfCT');
         let userId = null;
@@ -1317,7 +1321,10 @@
             finally { button.disabled = false; button.classList.remove('spinning'); }
         }
 
+        let lastLoad = Date.now();
+
         async function loadListings() {
+            lastLoad = Date.now();
             const { data, error } = await db.from('listings').select('*, listing_images(id, storage_path, position)').order('created_at', { ascending: false });
             if (error) return showToast(error.message);
             listings = data.map((row, i) => {
@@ -1397,6 +1404,7 @@
             if (tabName === 'messages') { document.getElementById('tabMessages').style.display = 'block'; loadChats(); }
             if (tabName === 'profile') { document.getElementById('tabProfile').style.display = 'block'; loadProfile(); }
             btn.classList.add('active');
+            if (btn.scrollIntoView) btn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
         }
 
         function getCategoryEmoji(cat) {
@@ -1660,10 +1668,20 @@
                     status: r.status === 'rejected' ? 'Declined' : titleCase(r.status) };
             });
             dealHistory = txns.data.filter(t => t.status === 'completed').map(t => ({ listingId: t.listing_id, title: t.listing_title, category: titleCase(t.category),
-                seller: names[t.buyer_id === userId ? t.seller_id : t.buyer_id] || 'CSU user', price: t.agreed_price === null ? (t.agreed_terms || 'Swap') : '₱' + t.agreed_price }));
+                seller: names[t.buyer_id === userId ? t.seller_id : t.buyer_id] || 'CSU user', price: dealTerms(t) }));
             renderInbox();
             renderHistory();
             applyFilters();
+        }
+
+        // Cash purchases show the price; swaps show what was exchanged
+        function dealTerms(t) {
+            const o = offers.find(x => x.id === t.proposal_id);
+            if (o && o.offer !== 'Purchase request') {
+                const cash = o.top > 0 ? `, buyer adds ₱${o.top}` : o.top < 0 ? `, owner adds ₱${-o.top}` : '';
+                return `Swap: ${o.offer}${cash}`;
+            }
+            return t.agreed_price === null ? (t.agreed_terms || 'Swap') : '₱' + t.agreed_price;
         }
 
         async function fetchNames(ids) {
@@ -1867,6 +1885,14 @@
             box.scrollTop = box.scrollHeight;
         }
 
+        // Photo links last an hour, so reload the feed quietly when it gets old (never while a window is open)
+        function refreshIfStale() {
+            const busy = document.querySelector('.modal-overlay.active');
+            if (currentUser && !busy && Date.now() - lastLoad > 40 * 60 * 1000) loadListings();
+        }
+        setInterval(refreshIfStale, 5 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfStale(); });
+
         // Check for new messages every 5 seconds while chat or the Messages tab is open
         setInterval(() => {
             if (document.getElementById('tabMessages').offsetParent) loadChats();
@@ -1874,8 +1900,9 @@
 
         function openPost(id) {
             editingId = id || null;
+            editingDbId = listings.find(i => i.id === editingId)?.dbId || null;
             document.getElementById('postForm').reset();
-            const item = listings.find(i => i.id === editingId);
+            const item = listings.find(i => i.dbId === editingDbId);
             if (item) {
                 const values = { postTitle: item.title, postDesc: item.description || '', postCategory: item.category, postCondition: item.condition, postPrice: item.price, postType: item.type, postLocation: item.location };
                 for (const key in values) document.getElementById(key).value = values[key];
@@ -1897,7 +1924,7 @@
                 transaction_type: type, meetup_location: value('postLocation') };
             const files = [...document.getElementById('postPhoto').files];
             if (files.length > 5 || files.some(f => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024)) return showToast('Choose up to 5 JPG, PNG or WebP images, 5 MB each.');
-            const item = listings.find(i => i.id === editingId);
+            const item = listings.find(i => i.dbId === editingDbId);
             if (!files.length && !item?.images?.length) return showToast('Add at least one photo.');
             const button = document.getElementById('postSubmit');
             if (button.disabled) return;
@@ -2003,11 +2030,11 @@
             return runDeal('complete_listing', { p_listing_id: o.listingId, p_buyer_id: o.proposerId }, 'Deal completed.');
         }
 
-        function openReport(id) { reportId = id; openModal('reportModal'); }
+        function openReport(id) { reportId = id; reportDbId = listings.find(i => i.id === id)?.dbId; openModal('reportModal'); }
 
         async function handleReport(event) {
             event.preventDefault();
-            const item = listings.find(i => i.id === reportId);
+            const item = listings.find(i => i.dbId === reportDbId);
             if (!item) return;
             const { error } = await db.from('reports').insert({ listing_id: item.dbId, reporter_id: userId,
                 reason: document.getElementById('reportReason').value, status: 'pending' });
@@ -2118,6 +2145,31 @@
             const moved = e.changedTouches[0].clientX - touchX;
             if (slides.length > 1 && Math.abs(moved) > 50) showSlide(moved < 0 ? 1 : -1);
         });
+    
+        // Supabase sends sign-in errors back in the address bar; show them instead of a silent login screen
+        (function showSignInError() {
+            const params = new URLSearchParams(location.hash.replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
+            const reason = params.get('error_description') || params.get('error');
+            if (!reason) return;
+            const text = /database error|carsu|not allowed|new user/i.test(reason)
+                ? 'Sign-in failed. Use your @carsu.edu.ph Google account.'
+                : 'Sign-in failed: ' + reason.replace(/\+/g, ' ');
+            showAuthError(text);
+            history.replaceState(null, '', location.pathname);
+        })();
+
+        // Phones: fade the edge of the tab bar while more tabs are off-screen
+        (function tabHints() {
+            const bar = document.querySelector('.nav-tabs');
+            const update = () => {
+                bar.classList.toggle('more-right', bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 4);
+                bar.classList.toggle('more-left', bar.scrollLeft > 4);
+            };
+            bar.addEventListener('scroll', update, { passive: true });
+            addEventListener('resize', update);
+            new ResizeObserver(update).observe(bar);
+            update();
+        })();
     </script>
 </body>
 </html>
